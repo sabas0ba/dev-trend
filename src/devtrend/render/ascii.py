@@ -31,10 +31,12 @@ LEGEND: Final = "legend: = active  ~ unpushed  M merged  X closed  > open  . no 
 
 
 def choose_days_per_char(days: int) -> int:
+    """横幅が MAX_COLUMNS 以下になる最小の縮尺。候補で収まらない長い期間は週の倍数で広げる。"""
     for candidate in DAYS_PER_CHAR_CHOICES:
         if math.ceil(days / candidate) <= MAX_COLUMNS:
             return candidate
-    return DAYS_PER_CHAR_CHOICES[-1]
+    weeks_per_char = math.ceil(days / (7 * MAX_COLUMNS))
+    return 7 * weeks_per_char
 
 
 class _Scale:

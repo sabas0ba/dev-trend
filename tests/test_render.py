@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import unittest
 from datetime import date
@@ -69,6 +70,15 @@ class AsciiTest(unittest.TestCase):
         self.assertEqual(choose_days_per_char(MAX_COLUMNS), 1)
         self.assertEqual(choose_days_per_char(MAX_COLUMNS + 1), 2)
         self.assertEqual(choose_days_per_char(365), 7)
+
+    def test_days_per_char_stays_bounded_for_long_ranges(self) -> None:
+        for days in (588, 589, 1000, 3650):
+            with self.subTest(days=days):
+                scale = choose_days_per_char(days)
+                self.assertEqual(scale % 7, 0)
+                self.assertLessEqual(math.ceil(days / scale), MAX_COLUMNS)
+        self.assertEqual(choose_days_per_char(588), 7)
+        self.assertEqual(choose_days_per_char(589), 14)
 
     def test_lane_width_is_bounded(self) -> None:
         report = load_fixture()

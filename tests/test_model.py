@@ -63,6 +63,14 @@ class ValidationTest(unittest.TestCase):
     def test_week_must_start_on_monday(self) -> None:
         self.assert_rejects(lambda d: d["repos"][0]["weekly_commits"][0].update(week="2026-08-11"), "week")
 
+    def test_duplicate_week(self) -> None:
+        self.assert_rejects(lambda d: d["repos"][0]["weekly_commits"][1].update(week="2026-08-10"), "weekly_commits[1].week")
+
+    def test_malformed_key(self) -> None:
+        for key in ("bad", "owner/repo", "owner/../pr-1", "owner/repo/pr 1"):
+            with self.subTest(key=key):
+                self.assert_rejects(lambda d, key=key: d["repos"][0]["items"][0].update(key=key), "key")
+
     def test_bool_is_not_int(self) -> None:
         self.assert_rejects(lambda d: d["repos"][0]["weekly_commits"][0].update(count=True), "count")
 

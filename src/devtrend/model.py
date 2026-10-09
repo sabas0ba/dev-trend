@@ -14,6 +14,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Final
 
+from devtrend.keys import KeyError_, validate_key
+
 SCHEMA_VERSION: Final = 1
 
 # 40 桁の小文字 16 進数。省略形は突き合わせに使えないため受け付けない。
@@ -319,8 +321,14 @@ def _item_from_dict(data: Any, path: str) -> Item:
         _commit_from_dict(c, f"{path}.commits[{i}]")
         for i, c in enumerate(_expect_list(_get(mapping, "commits", path), f"{path}.commits"))
     )
+    # key はファイル名と HTML の id に変換するため、読み込み時に変換規則への適合を確かめる。
+    key = _expect_str(_get(mapping, "key", path), f"{path}.key")
+    try:
+        validate_key(key)
+    except KeyError_ as error:
+        raise ModelError(f"{path}.key", str(error)) from error
     return Item(
-        key=_expect_str(_get(mapping, "key", path), f"{path}.key"),
+        key=key,
         branch=_expect_str(_get(mapping, "branch", path), f"{path}.branch"),
         sources=_expect_str_list(_get(mapping, "sources", path), f"{path}.sources"),
         state=state,
@@ -343,12 +351,17 @@ def _repo_from_dict(data: Any, path: str) -> Repo:
         raise ModelError(f"{path}.id", f"owner/name 形式が必要: {repo_id!r}")
 
     weekly: list[WeeklyCount] = []
+    seen_weeks: set[date] = set()
     for i, entry in enumerate(_expect_list(_get(mapping, "weekly_commits", path), f"{path}.weekly_commits")):
         entry_path = f"{path}.weekly_commits[{i}]"
         entry_map = _expect_mapping(entry, entry_path)
         week = _expect_date(_get(entry_map, "week", entry_path), f"{entry_path}.week")
         if week.weekday() != 0:
             raise ModelError(f"{entry_path}.week", f"週の開始は月曜日が必要: {week}")
+        # 同じ週が重複すると描画側で片方が黙って失われるため、ここで拒否する。
+        if week in seen_weeks:
+            raise ModelError(f"{entry_path}.week", f"重複した週: {week}")
+        seen_weeks.add(week)
         weekly.append(WeeklyCount(week=week, count=_expect_int(_get(entry_map, "count", entry_path), f"{entry_path}.count")))
 
     items = tuple(
