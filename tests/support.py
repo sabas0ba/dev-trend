@@ -1,0 +1,46 @@
+"""テスト間で共有する fixture の読み込みと期待値ファイルの比較。"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import unittest
+from pathlib import Path
+from typing import Any
+
+from devtrend.model import Report, report_from_dict
+
+TESTS_DIR = Path(__file__).resolve().parent
+FIXTURES_DIR = TESTS_DIR / "fixtures"
+EXPECTED_DIR = TESTS_DIR / "expected"
+
+# 期待値ファイルを更新する場合に設定する。通常の実行では比較のみを行う。
+UPDATE_EXPECTED_ENV = "DEVTREND_UPDATE_EXPECTED"
+
+
+def load_fixture_dict(name: str = "sample.json") -> dict[str, Any]:
+    return json.loads((FIXTURES_DIR / name).read_text(encoding="utf-8"))
+
+
+def load_fixture(name: str = "sample.json") -> Report:
+    return report_from_dict(load_fixture_dict(name))
+
+
+def mutated_fixture(mutate) -> dict[str, Any]:
+    """fixture の複製に `mutate(data)` を適用して返す。検証エラーのケースを作るために使う。"""
+    data = copy.deepcopy(load_fixture_dict())
+    mutate(data)
+    return data
+
+
+class ExpectedFileMixin(unittest.TestCase):
+    def assert_matches_expected(self, actual: str, name: str) -> None:
+        path = EXPECTED_DIR / name
+        if os.environ.get(UPDATE_EXPECTED_ENV) == "1":
+            path.write_text(actual, encoding="utf-8")
+        self.assertTrue(path.is_file(), f"期待値ファイルがない: {path} ({UPDATE_EXPECTED_ENV}=1 で生成する)")
+        expected = path.read_text(encoding="utf-8")
+        if actual != expected:
+            self.assertEqual(actual.splitlines(), expected.splitlines(), f"{name} が期待値と一致しない")
+            self.assertEqual(actual, expected, f"{name} が期待値と一致しない (改行の差)")
