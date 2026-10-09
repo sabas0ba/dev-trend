@@ -1,0 +1,14 @@
+# 一時ファイルはリポジトリ内のこのディレクトリに置く (リポジトリ外に作らない)
+.work/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Nix / direnv
+.direnv/
+result
+result-*
+
+# マシン固有の設定
+.envrc.local
