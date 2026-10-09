@@ -1,0 +1,39 @@
+# 検査は make check に集約し、CI と手元で同じ target を使う。
+#
+# 依存する外部 action はコミット SHA で固定する。タグは再割り当てが可能であり、
+# 固定にはならない。末尾のコメントに対応する版を記す。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# 検査しか行わないため、GITHUB_TOKEN には読み取りのみを与える。
+permissions:
+  contents: read
+
+# 同一 ref に対する古い実行は打ち切る。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # ランナーは版を指定する。ubuntu-latest は可変であり、更新時期を制御できない。
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          # 検査は push しないため、トークンを作業ツリーに残さない。
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          # 版は .python-version を単一情報源とし、開発シェル (flake.nix) と共有する。
+          python-version-file: .python-version
+
+      - name: Run checks
+        run: make check
