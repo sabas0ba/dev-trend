@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Final
 
 from devtrend import __version__
+from devtrend.model import ModelError, load_report
+from devtrend.render import OUTPUT_FILES, render_all
+from devtrend.select import narrow_range, parse_day
 
 # 既定の設定ファイル名。--config を省略したときにリポジトリ直下から読む。
 DEFAULT_CONFIG: Final = "dev-trend.toml"
@@ -90,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
     prepare.add_argument("--dry-run", action="store_true", help="依頼対象と理由を表示し、ファイルを書かない")
 
     render = subparsers.add_parser("render", help="要約結果を検証して取り込み、指定形式を出力する")
+    render.add_argument(
+        "--data",
+        metavar="PATH",
+        help="正規化 JSON (既定: <out>/data.json)",
+    )
     _add_range_arguments(render)
     render.add_argument(
         "--format",
@@ -105,10 +114,49 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
+def _error(message: str) -> int:
+    print(f"devtrend: {message}", file=sys.stderr)
+    return EXIT_ERROR
 
+
+def run_render(args: argparse.Namespace) -> int:
+    out_dir = Path(args.out)
+    data_path = Path(args.data) if args.data else out_dir / "data.json"
+    if not data_path.is_file():
+        return _error(f"正規化 JSON がない: {data_path}")
+    try:
+        report = load_report(data_path)
+        since = None if args.since is None else parse_day(args.since)
+        until = None if args.until is None else parse_day(args.until)
+        report = narrow_range(report, since, until)
+    except (ModelError, ValueError) as error:
+        return _error(str(error))
+
+    # 要約結果の読み込みと検証は実装段階 4 で追加する。それまでは抽出要約のみで出力する。
+    outputs = render_all(report, args.formats, summaries={})
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, content in outputs.items():
+        path = out_dir / OUTPUT_FILES[name]
+        path.write_text(content, encoding="utf-8")
+        print(f"devtrend: {name} -> {path}")
+    return EXIT_OK
+
+
+def _not_implemented(args: argparse.Namespace) -> int:
     # 各段階の実装は docs/development.md の「実装の進め方」に従って追加する。
     print(f"devtrend: サブコマンド {args.command!r} は未実装です", file=sys.stderr)
     return EXIT_USAGE
+
+
+COMMANDS: Final[dict[str, Callable[[argparse.Namespace], int]]] = {
+    "collect": _not_implemented,
+    "prepare": _not_implemented,
+    "render": run_render,
+    "check": _not_implemented,
+}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return COMMANDS[args.command](args)
