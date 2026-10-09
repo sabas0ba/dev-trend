@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from devtrend.model import Report, report_from_dict
+from devtrend.summary import Summary
 
 TESTS_DIR = Path(__file__).resolve().parent
 FIXTURES_DIR = TESTS_DIR / "fixtures"
@@ -44,3 +45,22 @@ class ExpectedFileMixin(unittest.TestCase):
         if actual != expected:
             self.assertEqual(actual.splitlines(), expected.splitlines(), f"{name} が期待値と一致しない")
             self.assertEqual(actual, expected, f"{name} が期待値と一致しない (改行の差)")
+
+
+def sample_summaries() -> dict[str, Summary]:
+    """fixture の一部の項目に付ける要約。要約の無い項目が混在する状態を再現する。"""
+    return {
+        "sample-user/vrc_sabatools/pr-15": Summary(
+            key="sample-user/vrc_sabatools/pr-15",
+            input_hash="1111111111111111111111111111111111111111111111111111111111111115",
+            development="ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。",
+            discussion="既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。",
+            generated_by="agent-sample",
+        ),
+        "sample-user/texloom/pr-7": Summary(
+            key="sample-user/texloom/pr-7",
+            input_hash="2222222222222222222222222222222222222222222222222222222222222207",
+            development="タイリング可能なノイズ出力を追加。src/tiling 配下が中心。",
+            discussion="境界の補間方式が未決。",
+        ),
+    }

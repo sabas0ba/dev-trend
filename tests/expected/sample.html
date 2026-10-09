@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dev-trend sample-user/* 2026-08-10 .. 2026-10-05</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --surface: #fcfcfb; --page: #f9f9f7; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --merged: #2a78d6; --open: #1baf7a; --closed: #eb6834; --branch: #898781; --local: #898781;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7; --s8: #e34948;
+  --other: #c3c2b7; --target: #fff3c4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1a1a19; --page: #0d0d0d; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --merged: #3987e5; --open: #199e70; --closed: #d95926; --branch: #898781; --local: #898781;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+    --other: #383835; --target: #3a3200;
+  }
+}
+html { background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0 auto; max-width: 1040px; padding: 16px 20px 48px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 28px 0 8px; }
+h3 { font-size: 14px; margin: 0 0 6px; }
+.muted { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; color: var(--ink-2); font-size: 12px; }
+.key i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; border-radius: 0 3px 3px 0; vertical-align: middle; background: var(--muted); }
+.key.merged i { background: var(--merged); } .key.open i { background: var(--open); } .key.closed i { background: var(--closed); }
+.key.branch i { background: var(--branch); } .key.local i { background: transparent; border: 1.5px dashed var(--local); box-sizing: border-box; }
+.key i.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+.key i.dot.unpushed { background: var(--surface); border: 2px solid var(--ink-2); box-sizing: border-box; }
+.key i.sw { border-radius: 2px; } .sw.s1{background:var(--s1)} .sw.s2{background:var(--s2)} .sw.s3{background:var(--s3)} .sw.s4{background:var(--s4)}
+.sw.s5{background:var(--s5)} .sw.s6{background:var(--s6)} .sw.s7{background:var(--s7)} .sw.s8{background:var(--s8)} .sw.other{background:var(--other)}
+figure { margin: 12px 0; padding: 8px 0 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+figcaption { padding: 0 12px 4px; font-weight: 600; }
+svg { display: block; width: 100%; height: auto; font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lane .lane-bg { fill: transparent; }
+.lane:hover .lane-bg, .lane:focus .lane-bg { fill: var(--grid); }
+.lane { outline: none; }
+.branch { fill: var(--ink); } .ref { fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.marker { fill: var(--ink-2); font-weight: 700; } .headline { fill: var(--ink-2); }
+.lane .bar { fill: var(--branch); }
+.lane.merged .bar { fill: var(--merged); } .lane.open .bar { fill: var(--open); } .lane.closed .bar { fill: var(--closed); }
+.lane.local .bar { fill: none; stroke: var(--local); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.idle { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 2 4; }
+.commit { fill: var(--ink-2); stroke: var(--surface); stroke-width: 1.5; }
+.commit.unpushed { fill: var(--surface); stroke: var(--ink-2); stroke-width: 2; }
+.weekly .seg.s1{fill:var(--s1)} .weekly .seg.s2{fill:var(--s2)} .weekly .seg.s3{fill:var(--s3)} .weekly .seg.s4{fill:var(--s4)}
+.weekly .seg.s5{fill:var(--s5)} .weekly .seg.s6{fill:var(--s6)} .weekly .seg.s7{fill:var(--s7)} .weekly .seg.s8{fill:var(--s8)} .weekly .seg.other{fill:var(--other)}
+.weekly .seg:hover { opacity: 0.8; }
+.value { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.state { white-space: nowrap; } .state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--branch); }
+.state.merged::before { background: var(--merged); } .state.open::before { background: var(--open); } .state.closed::before { background: var(--closed); }
+.state.local::before { background: transparent; border: 1.5px dashed var(--local); box-sizing: border-box; }
+.item { margin: 12px 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.item:target { background: var(--target); }
+.item dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; font-size: 13px; }
+.item dt { color: var(--muted); } .item dd { margin: 0; }
+.summary { margin: 6px 0; } .summary b { color: var(--ink-2); margin-right: 6px; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+ul { margin: 6px 0; padding-left: 20px; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+<h1>dev-trend <span class="muted">sample-user/*</span></h1>
+<p class="muted">2026-08-10 .. 2026-10-05 · generated 2026-10-05 00:00 UTC</p>
+<p class="legend"><span class="key merged"><i></i>M merged</span><span class="key open"><i></i>&gt; open</span><span class="key closed"><i></i>X closed</span><span class="key branch"><i></i>. branch (no PR)</span><span class="key local"><i></i>L local only</span><span class="key"><i class="dot"></i>commit</span><span class="key"><i class="dot unpushed"></i>unpushed</span></p>
+</header>
+<h2>branches and pull requests</h2>
+<figure><figcaption>vrc_sabatools</figcaption><svg class="lanes" viewBox="0 0 960 144" role="img" aria-label="vrc_sabatools のスイムレーン">
+<line class="grid" x1="250" y1="24" x2="250" y2="144"/>
+<text class="axis" x="253" y="16">08-10</text>
+<line class="grid" x1="335.2" y1="24" x2="335.2" y2="144"/>
+<text class="axis" x="338.2" y="16">08-17</text>
+<line class="grid" x1="420.5" y1="24" x2="420.5" y2="144"/>
+<text class="axis" x="423.5" y="16">08-24</text>
+<line class="grid" x1="505.7" y1="24" x2="505.7" y2="144"/>
+<text class="axis" x="508.7" y="16">08-31</text>
+<line class="grid" x1="590.9" y1="24" x2="590.9" y2="144"/>
+<text class="axis" x="593.9" y="16">09-07</text>
+<line class="grid" x1="676.1" y1="24" x2="676.1" y2="144"/>
+<text class="axis" x="679.1" y="16">09-14</text>
+<line class="grid" x1="761.4" y1="24" x2="761.4" y2="144"/>
+<text class="axis" x="764.4" y="16">09-21</text>
+<line class="grid" x1="846.6" y1="24" x2="846.6" y2="144"/>
+<text class="axis" x="849.6" y="16">09-28</text>
+<line class="grid" x1="931.8" y1="24" x2="931.8" y2="144"/>
+<a href="#item-sample-user__vrc_5Fsabatools__pr-12" class="lane merged">
+<title>feat/mesh-utils #12 merged 08-10 .. 08-22 3 commits +364 -16</title>
+<rect class="lane-bg" x="0" y="24" width="960" height="28"/>
+<text class="branch" x="8" y="42">feat/mesh-utils</text>
+<text class="ref" x="242" y="42" text-anchor="end">#12</text>
+<path class="bar" d="M250,32H404.3Q408.3,32 408.3,36V40Q408.3,44 404.3,44H250Z"/>
+<circle class="commit" cx="256.1" cy="38" r="4"/>
+<circle class="commit" cx="304.8" cy="38" r="4"/>
+<circle class="commit" cx="390" cy="38" r="4"/>
+<text class="marker" x="414.3" y="42">M</text>
+</a>
+<a href="#item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin" class="lane branch">
+<title>exp/gpu-skin - branch 08-18 .. 08-30 3 commits +490 -35</title>
+<rect class="lane-bg" x="0" y="52" width="960" height="28"/>
+<text class="branch" x="8" y="70">exp/gpu-skin</text>
+<text class="ref" x="242" y="70" text-anchor="end">-</text>
+<path class="bar" d="M347.4,60H505.7V72H347.4Z"/>
+<line class="idle" x1="505.7" y1="66" x2="944" y2="66"/>
+<circle class="commit" cx="353.5" cy="66" r="4"/>
+<circle class="commit" cx="438.7" cy="66" r="4"/>
+<circle class="commit" cx="499.6" cy="66" r="4"/>
+<text class="marker" x="511.7" y="70">.</text>
+</a>
+<a href="#item-sample-user__vrc_5Fsabatools__pr-13" class="lane merged">
+<title>fix/bone-rename #13 merged 08-24 .. 08-26 1 commit +14 -9</title>
+<rect class="lane-bg" x="0" y="80" width="960" height="28"/>
+<text class="branch" x="8" y="98">fix/bone-rename</text>
+<text class="ref" x="242" y="98" text-anchor="end">#13</text>
+<path class="bar" d="M420.5,88H453Q457,88 457,92V96Q457,100 453,100H420.5Z"/>
+<circle class="commit" cx="426.5" cy="94" r="4"/>
+<text class="marker" x="463" y="98">M</text>
+</a>
+<a href="#item-sample-user__vrc_5Fsabatools__pr-15" class="lane open">
+<title>feat/world-bake #15 open 09-14 .. 10-03 7 commits +412 -88</title>
+<rect class="lane-bg" x="0" y="108" width="960" height="28"/>
+<text class="branch" x="8" y="126">feat/world-bake</text>
+<text class="ref" x="242" y="126" text-anchor="end">#15</text>
+<path class="bar" d="M676.1,116H915.6Q919.6,116 919.6,120V124Q919.6,128 915.6,128H676.1Z"/>
+<circle class="commit" cx="682.2" cy="122" r="4"/>
+<circle class="commit" cx="706.6" cy="122" r="4"/>
+<circle class="commit" cx="767.5" cy="122" r="4"/>
+<circle class="commit" cx="791.8" cy="122" r="4"/>
+<circle class="commit" cx="852.7" cy="122" r="4"/>
+<circle class="commit" cx="889.2" cy="122" r="4"/>
+<circle class="commit" cx="913.6" cy="122" r="4"/>
+<text class="marker" x="925.6" y="126">&gt;</text>
+<text class="headline" x="670.1" y="126" text-anchor="end">ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中…</text>
+</a>
+</svg></figure>
+<figure><figcaption>texloom</figcaption><svg class="lanes" viewBox="0 0 960 144" role="img" aria-label="texloom のスイムレーン">
+<line class="grid" x1="250" y1="24" x2="250" y2="144"/>
+<text class="axis" x="253" y="16">08-10</text>
+<line class="grid" x1="335.2" y1="24" x2="335.2" y2="144"/>
+<text class="axis" x="338.2" y="16">08-17</text>
+<line class="grid" x1="420.5" y1="24" x2="420.5" y2="144"/>
+<text class="axis" x="423.5" y="16">08-24</text>
+<line class="grid" x1="505.7" y1="24" x2="505.7" y2="144"/>
+<text class="axis" x="508.7" y="16">08-31</text>
+<line class="grid" x1="590.9" y1="24" x2="590.9" y2="144"/>
+<text class="axis" x="593.9" y="16">09-07</text>
+<line class="grid" x1="676.1" y1="24" x2="676.1" y2="144"/>
+<text class="axis" x="679.1" y="16">09-14</text>
+<line class="grid" x1="761.4" y1="24" x2="761.4" y2="144"/>
+<text class="axis" x="764.4" y="16">09-21</text>
+<line class="grid" x1="846.6" y1="24" x2="846.6" y2="144"/>
+<text class="axis" x="849.6" y="16">09-28</text>
+<line class="grid" x1="931.8" y1="24" x2="931.8" y2="144"/>
+<a href="#item-sample-user__texloom__pr-4" class="lane merged">
+<title>feat/noise-fbm #4 merged 08-31 .. 09-10 3 commits +253 -13</title>
+<rect class="lane-bg" x="0" y="24" width="960" height="28"/>
+<text class="branch" x="8" y="42">feat/noise-fbm</text>
+<text class="ref" x="242" y="42" text-anchor="end">#4</text>
+<path class="bar" d="M505.7,32H635.6Q639.6,32 639.6,36V40Q639.6,44 635.6,44H505.7Z"/>
+<circle class="commit" cx="511.8" cy="38" r="4"/>
+<circle class="commit" cx="560.5" cy="38" r="4"/>
+<circle class="commit" cx="621.4" cy="38" r="4"/>
+<text class="marker" x="645.6" y="42">M</text>
+</a>
+<a href="#item-sample-user__texloom__pr-5" class="lane closed">
+<title>feat/export-png #5 closed 09-08 .. 09-12 2 commits +175 -5</title>
+<rect class="lane-bg" x="0" y="52" width="960" height="28"/>
+<text class="branch" x="8" y="70">feat/export-png</text>
+<text class="ref" x="242" y="70" text-anchor="end">#5</text>
+<path class="bar" d="M603.1,60H660Q664,60 664,64V68Q664,72 660,72H603.1Z"/>
+<circle class="commit" cx="609.2" cy="66" r="4"/>
+<circle class="commit" cx="645.7" cy="66" r="4"/>
+<text class="marker" x="670" y="70">X</text>
+</a>
+<a href="#item-sample-user__texloom__pr-7" class="lane open">
+<title>feat/tiling #7 open 09-24 .. 10-04 5 commits +300 -25 (2 unpushed)</title>
+<rect class="lane-bg" x="0" y="80" width="960" height="28"/>
+<text class="branch" x="8" y="98">feat/tiling</text>
+<text class="ref" x="242" y="98" text-anchor="end">#7</text>
+<path class="bar" d="M797.9,88H927.8Q931.8,88 931.8,92V96Q931.8,100 927.8,100H797.9Z"/>
+<circle class="commit" cx="804" cy="94" r="4"/>
+<circle class="commit" cx="840.5" cy="94" r="4"/>
+<circle class="commit" cx="877" cy="94" r="4"/>
+<circle class="commit unpushed" cx="913.6" cy="94" r="4"/>
+<circle class="commit unpushed" cx="925.7" cy="94" r="4"/>
+<text class="marker" x="936" y="98">&gt;</text>
+<text class="headline" x="791.9" y="98" text-anchor="end">タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</text>
+</a>
+<a href="#item-sample-user__texloom__local-exp-scratch" class="lane local">
+<title>exp/scratch - local 09-28 .. 10-02 2 commits +30 -20 (2 unpushed)</title>
+<rect class="lane-bg" x="0" y="108" width="960" height="28"/>
+<text class="branch" x="8" y="126">exp/scratch</text>
+<text class="ref" x="242" y="126" text-anchor="end">-</text>
+<path class="bar" d="M846.6,116H907.5V128H846.6Z"/>
+<line class="idle" x1="907.5" y1="122" x2="944" y2="122"/>
+<circle class="commit unpushed" cx="852.7" cy="122" r="4"/>
+<circle class="commit unpushed" cx="901.4" cy="122" r="4"/>
+<text class="marker" x="913.5" y="126">L</text>
+</a>
+</svg></figure>
+<h2>weekly commits</h2>
+<figure><p class="legend"><span class="key"><i class="sw s1"></i>vrc_sabatools</span><span class="key"><i class="sw s2"></i>texloom</span></p><svg class="weekly" viewBox="0 0 960 180" role="img" aria-label="週次コミット数">
+<line class="grid" x1="48" y1="152" x2="944" y2="152"/>
+<text class="axis" x="42" y="156" text-anchor="end">0</text>
+<line class="grid" x1="48" y1="80" x2="944" y2="80"/>
+<text class="axis" x="42" y="84" text-anchor="end">10</text>
+<line class="grid" x1="48" y1="8" x2="944" y2="8"/>
+<text class="axis" x="42" y="12" text-anchor="end">20</text>
+<text class="axis" x="97.8" y="170" text-anchor="middle">W33</text>
+<rect class="seg s1" x="85.8" y="87.2" width="24" height="64.8"><title>W33 vrc_sabatools: 9</title></rect>
+<text class="value" x="97.8" y="83.2" text-anchor="middle">9</text>
+<text class="axis" x="197.3" y="170" text-anchor="middle">W34</text>
+<rect class="seg s1" x="185.3" y="51.2" width="24" height="100.8"><title>W34 vrc_sabatools: 14</title></rect>
+<text class="value" x="197.3" y="47.2" text-anchor="middle">14</text>
+<text class="axis" x="296.9" y="170" text-anchor="middle">W35</text>
+<rect class="seg s1" x="284.9" y="108.8" width="24" height="43.2"><title>W35 vrc_sabatools: 6</title></rect>
+<rect class="seg s2" x="284.9" y="101.6" width="24" height="5.2"><title>W35 texloom: 1</title></rect>
+<text class="value" x="296.9" y="97.6" text-anchor="middle">7</text>
+<text class="axis" x="396.4" y="170" text-anchor="middle">W36</text>
+<rect class="seg s1" x="384.4" y="137.6" width="24" height="14.4"><title>W36 vrc_sabatools: 2</title></rect>
+<rect class="seg s2" x="384.4" y="51.2" width="24" height="84.4"><title>W36 texloom: 12</title></rect>
+<text class="value" x="396.4" y="47.2" text-anchor="middle">14</text>
+<text class="axis" x="496" y="170" text-anchor="middle">W37</text>
+<rect class="seg s1" x="484" y="144.8" width="24" height="7.2"><title>W37 vrc_sabatools: 1</title></rect>
+<rect class="seg s2" x="484" y="80" width="24" height="62.8"><title>W37 texloom: 9</title></rect>
+<text class="value" x="496" y="76" text-anchor="middle">10</text>
+<text class="axis" x="595.6" y="170" text-anchor="middle">W38</text>
+<rect class="seg s1" x="583.6" y="101.6" width="24" height="50.4"><title>W38 vrc_sabatools: 7</title></rect>
+<rect class="seg s2" x="583.6" y="87.2" width="24" height="12.4"><title>W38 texloom: 2</title></rect>
+<text class="value" x="595.6" y="83.2" text-anchor="middle">9</text>
+<text class="axis" x="695.1" y="170" text-anchor="middle">W39</text>
+<rect class="seg s1" x="683.1" y="72.8" width="24" height="79.2"><title>W39 vrc_sabatools: 11</title></rect>
+<rect class="seg s2" x="683.1" y="36.8" width="24" height="34"><title>W39 texloom: 5</title></rect>
+<text class="value" x="695.1" y="32.8" text-anchor="middle">16</text>
+<text class="axis" x="794.7" y="170" text-anchor="middle">W40</text>
+<rect class="seg s1" x="782.7" y="94.4" width="24" height="57.6"><title>W40 vrc_sabatools: 8</title></rect>
+<rect class="seg s2" x="782.7" y="22.4" width="24" height="70"><title>W40 texloom: 10</title></rect>
+<text class="value" x="794.7" y="18.4" text-anchor="middle">18</text>
+<text class="axis" x="894.2" y="170" text-anchor="middle">W41</text>
+<rect class="seg s1" x="882.2" y="130.4" width="24" height="21.6"><title>W41 vrc_sabatools: 3</title></rect>
+<rect class="seg s2" x="882.2" y="101.6" width="24" height="26.8"><title>W41 texloom: 4</title></rect>
+<text class="value" x="894.2" y="97.6" text-anchor="middle">7</text>
+</svg></figure>
+<details><summary>表で見る</summary><table class="weekly-table"><thead><tr><th>repo</th><th>W33</th><th>W34</th><th>W35</th><th>W36</th><th>W37</th><th>W38</th><th>W39</th><th>W40</th><th>W41</th><th>total</th></tr></thead><tbody><tr><th scope="row">vrc_sabatools</th><td class="num">9</td><td class="num">14</td><td class="num">6</td><td class="num">2</td><td class="num">1</td><td class="num">7</td><td class="num">11</td><td class="num">8</td><td class="num">3</td><td class="num">61</td></tr><tr><th scope="row">texloom</th><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">12</td><td class="num">9</td><td class="num">2</td><td class="num">5</td><td class="num">10</td><td class="num">4</td><td class="num">43</td></tr></tbody></table></details>
+<h2>items</h2>
+<table class="items"><thead><tr><th>repo</th><th>branch</th><th>ref</th><th>state</th><th>period</th><th>commits</th><th>+/-</th><th>comments</th><th>review</th><th>開発</th></tr></thead><tbody><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-12">feat/mesh-utils</a></td><td>#12</td><td><span class="state merged">M merged</span></td><td>08-10 .. 08-22</td><td class="num">3</td><td class="num">+364 -16</td><td class="num">3</td><td>APPROVED</td><td></td></tr><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin">exp/gpu-skin</a></td><td>-</td><td><span class="state branch">. branch</span></td><td>08-18 .. 08-30</td><td class="num">3</td><td class="num">+490 -35</td><td class="num"></td><td></td><td></td></tr><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-13">fix/bone-rename</a></td><td>#13</td><td><span class="state merged">M merged</span></td><td>08-24 .. 08-26</td><td class="num">1</td><td class="num">+14 -9</td><td class="num">1</td><td>APPROVED</td><td></td></tr><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-15">feat/world-bake</a></td><td>#15</td><td><span class="state open">&gt; open</span></td><td>09-14 .. 10-03</td><td class="num">7</td><td class="num">+412 -88</td><td class="num">5</td><td>REVIEW_REQUIRED</td><td>ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。</td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__pr-4">feat/noise-fbm</a></td><td>#4</td><td><span class="state merged">M merged</span></td><td>08-31 .. 09-10</td><td class="num">3</td><td class="num">+253 -13</td><td class="num">2</td><td>APPROVED</td><td></td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__pr-5">feat/export-png</a></td><td>#5</td><td><span class="state closed">X closed</span></td><td>09-08 .. 09-12</td><td class="num">2</td><td class="num">+175 -5</td><td class="num">4</td><td>CHANGES_REQUESTED</td><td></td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__pr-7">feat/tiling</a></td><td>#7</td><td><span class="state open">&gt; open</span></td><td>09-24 .. 10-04</td><td class="num">5</td><td class="num">+300 -25</td><td class="num">5</td><td></td><td>タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__local-exp-scratch">exp/scratch</a></td><td>-</td><td><span class="state local">L local</span></td><td>09-28 .. 10-02</td><td class="num">2</td><td class="num">+30 -20</td><td class="num"></td><td></td><td></td></tr></tbody></table>
+<h2>details</h2>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-12"><h3><span class="state merged">M</span> feat/mesh-utils <span class="muted">#12 merged 08-10 .. 08-22 3 commits +364 -16</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd>Mesh utility window</dd><dt>comments</dt><dd>3</dd><dt>review</dt><dd>APPROVED</dd><dt>closes</dt><dd>#9</dd><dt>commit types</dt><dd>feat 2, test 1</dd><dt>paths</dt><dd>Editor/Mesh, Tests</dd></dl><details><summary>commits (3)</summary><ul><li><code>0000000</code> 2026-08-10 feat: add mesh utility window <span class="muted">+210 -4</span></li><li><code>0000000</code> 2026-08-14 feat: merge vertices by distance <span class="muted">+96 -12</span></li><li><code>0000000</code> 2026-08-21 test: cover degenerate triangles <span class="muted">+58 -0</span></li></ul></details></section>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin"><h3><span class="state branch">.</span> exp/gpu-skin <span class="muted">- branch 08-18 .. 08-30 3 commits +490 -35</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>3 / 25</dd><dt>commit types</dt><dd>other 3</dd><dt>paths</dt><dd>Runtime/Skinning</dd></dl><details><summary>commits (3)</summary><ul><li><code>0000000</code> 2026-08-18 wip gpu skinning <span class="muted">+300 -0</span></li><li><code>0000000</code> 2026-08-25 wip compute shader <span class="muted">+150 -20</span></li><li><code>0000000</code> 2026-08-30 wip bind poses <span class="muted">+40 -15</span></li></ul></details></section>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-13"><h3><span class="state merged">M</span> fix/bone-rename <span class="muted">#13 merged 08-24 .. 08-26 1 commit +14 -9</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd>Keep bone names on duplicate</dd><dt>comments</dt><dd>1</dd><dt>review</dt><dd>APPROVED</dd><dt>commit types</dt><dd>fix 1</dd><dt>paths</dt><dd>Editor/Armature</dd></dl><details><summary>commits (1)</summary><ul><li><code>0000000</code> 2026-08-24 fix: keep bone names on duplicate <span class="muted">+14 -9</span></li></ul></details></section>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-15"><h3><span class="state open">&gt;</span> feat/world-bake <span class="muted">#15 open 09-14 .. 10-03 7 commits +412 -88</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>7 / 2</dd><dt>title</dt><dd>World bake profile</dd><dt>comments</dt><dd>5</dd><dt>review</dt><dd>REVIEW_REQUIRED</dd><dt>closes</dt><dd>#14, #16</dd><dt>commit types</dt><dd>feat 4, docs 1, fix 1, refactor 1</dd><dt>paths</dt><dd>Editor/Bake, Docs</dd></dl><p class="summary"><b>開発</b> ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。</p><p class="summary"><b>議論</b> 既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。</p><p class="muted">summary by agent-sample</p><details><summary>commits (7)</summary><ul><li><code>0000000</code> 2026-09-14 feat: bake settings profile <span class="muted">+120 -3</span></li><li><code>0000000</code> 2026-09-16 feat: apply profile to selected lights <span class="muted">+88 -10</span></li><li><code>0000000</code> 2026-09-21 refactor: split bake window <span class="muted">+40 -36</span></li><li><code>0000000</code> 2026-09-23 feat: batch apply <span class="muted">+72 -8</span></li><li><code>0000000</code> 2026-09-28 fix: null reflection probe <span class="muted">+12 -6</span></li><li><code>0000000</code> 2026-10-01 docs: bake profile usage <span class="muted">+50 -0</span></li><li><code>0000000</code> 2026-10-03 feat: dry-run report <span class="muted">+30 -25</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__pr-4"><h3><span class="state merged">M</span> feat/noise-fbm <span class="muted">#4 merged 08-31 .. 09-10 3 commits +253 -13</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd>FBM noise node</dd><dt>comments</dt><dd>2</dd><dt>review</dt><dd>APPROVED</dd><dt>commit types</dt><dd>feat 2, fix 1</dd><dt>paths</dt><dd>src/noise, tests</dd></dl><details><summary>commits (3)</summary><ul><li><code>0000000</code> 2026-08-31 feat: fbm noise node <span class="muted">+180 -2</span></li><li><code>0000000</code> 2026-09-04 feat: octave controls <span class="muted">+64 -8</span></li><li><code>0000000</code> 2026-09-09 fix: seed handling <span class="muted">+9 -3</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__pr-5"><h3><span class="state closed">X</span> feat/export-png <span class="muted">#5 closed 09-08 .. 09-12 2 commits +175 -5</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>2 / 14</dd><dt>title</dt><dd>PNG exporter</dd><dt>comments</dt><dd>4</dd><dt>review</dt><dd>CHANGES_REQUESTED</dd><dt>commit types</dt><dd>feat 2</dd><dt>paths</dt><dd>src/export</dd></dl><details><summary>commits (2)</summary><ul><li><code>0000000</code> 2026-09-08 feat: png exporter <span class="muted">+140 -0</span></li><li><code>0000000</code> 2026-09-11 feat: 16-bit output <span class="muted">+35 -5</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__pr-7"><h3><span class="state open">&gt;</span> feat/tiling <span class="muted">#7 open 09-24 .. 10-04 5 commits +300 -25 (2 unpushed)</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>github, local</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>5 / 2</dd><dt>title</dt><dd>Tileable noise</dd><dt>comments</dt><dd>5</dd><dt>closes</dt><dd>#12</dd><dt>commit types</dt><dd>feat 3, fix 1, test 1</dd><dt>paths</dt><dd>src/tiling, tests</dd></dl><p class="summary"><b>開発</b> タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</p><p class="summary"><b>議論</b> 境界の補間方式が未決。</p><details><summary>commits (5)</summary><ul><li><code>0000000</code> 2026-09-24 feat: tileable noise output <span class="muted">+120 -8</span></li><li><code>0000000</code> 2026-09-27 feat: seam blending <span class="muted">+66 -4</span></li><li><code>0000000</code> 2026-09-30 fix: boundary interpolation <span class="muted">+18 -11</span></li><li><code>0000000</code> 2026-10-03 feat: preview tiling grid <span class="muted">+44 -2 (unpushed)</span></li><li><code>0000000</code> 2026-10-04 test: tiling seams <span class="muted">+52 -0 (unpushed)</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__local-exp-scratch"><h3><span class="state local">L</span> exp/scratch <span class="muted">- local 09-28 .. 10-02 2 commits +30 -20 (2 unpushed)</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>local</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>2 / 0</dd><dt>commit types</dt><dd>other 2</dd><dt>paths</dt><dd>src/scratch</dd></dl><details><summary>commits (2)</summary><ul><li><code>0000000</code> 2026-09-28 wip: scratch buffer <span class="muted">+25 -0 (unpushed)</span></li><li><code>0000000</code> 2026-10-02 wip: scratch cleanup <span class="muted">+5 -20 (unpushed)</span></li></ul></details></section>
+</body>
+</html>
