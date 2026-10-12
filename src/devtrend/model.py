@@ -83,6 +83,35 @@ class PullRequest:
     review_decision: str | None = None
     comment_count: int = 0
     closing_issues: tuple[int, ...] = ()
+    # 本文とコメント類の最終更新時刻。input_hash の材料にする。
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Comment:
+    """PR に付いた議論の 1 件。kind は issue (PR 本体のコメント)、review (行コメント)、review_summary。"""
+
+    kind: str
+    author: str
+    created_at: datetime
+    body: str
+    state: str | None = None
+
+
+@dataclass(frozen=True)
+class LinkedIssue:
+    number: int
+    title: str
+    body: str
+
+
+@dataclass(frozen=True)
+class Discussion:
+    """prepare がコンテキストに載せる議論の本文。render は参照しない。"""
+
+    body: str = ""
+    comments: tuple[Comment, ...] = ()
+    issues: tuple[LinkedIssue, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,6 +137,7 @@ class Item:
     behind: int | None = None
     pr: PullRequest | None = None
     extract: Extract = field(default_factory=Extract)
+    discussion: Discussion | None = None
 
     @property
     def period(self) -> DateRange:
@@ -261,6 +291,7 @@ def _pr_from_dict(data: Any, path: str) -> PullRequest:
     comment_count = _get(mapping, "comment_count", path, required=False)
     closing = _get(mapping, "closing_issues", path, required=False)
     return PullRequest(
+        updated_at=optional_datetime("updated_at"),
         number=_expect_int(_get(mapping, "number", path), f"{path}.number", minimum=1),
         title=_expect_str(_get(mapping, "title", path), f"{path}.title", allow_empty=True),
         created_at=_expect_datetime(_get(mapping, "created_at", path), f"{path}.created_at"),
@@ -274,6 +305,43 @@ def _pr_from_dict(data: Any, path: str) -> PullRequest:
             _expect_int(v, f"{path}.closing_issues[{i}]", minimum=1)
             for i, v in enumerate(_expect_list(closing, f"{path}.closing_issues"))
         ),
+    )
+
+
+def _discussion_from_dict(data: Any, path: str) -> Discussion | None:
+    if data is None:
+        return None
+    mapping = _expect_mapping(data, path)
+    body = _get(mapping, "body", path, required=False)
+    comments: list[Comment] = []
+    for i, entry in enumerate(_expect_list(_get(mapping, "comments", path, required=False) or [], f"{path}.comments")):
+        entry_path = f"{path}.comments[{i}]"
+        entry_map = _expect_mapping(entry, entry_path)
+        state = _get(entry_map, "state", entry_path, required=False)
+        comments.append(
+            Comment(
+                kind=_expect_str(_get(entry_map, "kind", entry_path), f"{entry_path}.kind"),
+                author=_expect_str(_get(entry_map, "author", entry_path), f"{entry_path}.author", allow_empty=True),
+                created_at=_expect_datetime(_get(entry_map, "created_at", entry_path), f"{entry_path}.created_at"),
+                body=_expect_str(_get(entry_map, "body", entry_path), f"{entry_path}.body", allow_empty=True),
+                state=None if state is None else _expect_str(state, f"{entry_path}.state"),
+            )
+        )
+    issues: list[LinkedIssue] = []
+    for i, entry in enumerate(_expect_list(_get(mapping, "issues", path, required=False) or [], f"{path}.issues")):
+        entry_path = f"{path}.issues[{i}]"
+        entry_map = _expect_mapping(entry, entry_path)
+        issues.append(
+            LinkedIssue(
+                number=_expect_int(_get(entry_map, "number", entry_path), f"{entry_path}.number", minimum=1),
+                title=_expect_str(_get(entry_map, "title", entry_path), f"{entry_path}.title", allow_empty=True),
+                body=_expect_str(_get(entry_map, "body", entry_path), f"{entry_path}.body", allow_empty=True),
+            )
+        )
+    return Discussion(
+        body="" if body is None else _expect_str(body, f"{path}.body", allow_empty=True),
+        comments=tuple(comments),
+        issues=tuple(issues),
     )
 
 
@@ -341,6 +409,7 @@ def _item_from_dict(data: Any, path: str) -> Item:
         behind=optional_int("behind"),
         pr=None if pr_raw is None else _pr_from_dict(pr_raw, f"{path}.pr"),
         extract=_extract_from_dict(_get(mapping, "extract", path, required=False), f"{path}.extract"),
+        discussion=_discussion_from_dict(_get(mapping, "discussion", path, required=False), f"{path}.discussion"),
     )
 
 
@@ -434,7 +503,7 @@ def report_to_dict(report: Report) -> dict[str, Any]:
     """JSON 化できる dict にする。`json.dumps(sort_keys=True)` で正準化できる並びにする。"""
 
     def pr_dict(pr: PullRequest) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "number": pr.number,
             "title": pr.title,
             "created_at": _datetime_to_str(pr.created_at),
@@ -444,9 +513,28 @@ def report_to_dict(report: Report) -> dict[str, Any]:
             "comment_count": pr.comment_count,
             "closing_issues": list(pr.closing_issues),
         }
+        if pr.updated_at is not None:
+            data["updated_at"] = _datetime_to_str(pr.updated_at)
+        return data
+
+    def discussion_dict(discussion: Discussion) -> dict[str, Any]:
+        return {
+            "body": discussion.body,
+            "comments": [
+                {
+                    "kind": c.kind,
+                    "author": c.author,
+                    "created_at": _datetime_to_str(c.created_at),
+                    "body": c.body,
+                    **({} if c.state is None else {"state": c.state}),
+                }
+                for c in discussion.comments
+            ],
+            "issues": [{"number": i.number, "title": i.title, "body": i.body} for i in discussion.issues],
+        }
 
     def item_dict(item: Item) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "key": item.key,
             "branch": item.branch,
             "sources": list(item.sources),
@@ -474,6 +562,10 @@ def report_to_dict(report: Report) -> dict[str, Any]:
             },
             "input_hash": item.input_hash,
         }
+        # 任意フィールドは無いときに書かず、render だけに必要な JSON を小さく保つ。
+        if item.discussion is not None:
+            data["discussion"] = discussion_dict(item.discussion)
+        return data
 
     return {
         "schema_version": report.schema_version,
