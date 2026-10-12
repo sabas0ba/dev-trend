@@ -1,0 +1,201 @@
+"""3 形式の renderer が共有する前処理。
+
+並び順、表示用ラベル、抽出要約の文字列化をここで一度決め、形式ごとの差を
+エスケープと記号の違いに限定する。
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+
+from devtrend.model import DateRange, Item, Repo, Report, State
+from devtrend.summary import Summary
+from devtrend.timeline import clamp, short_date, week_label, weeks_in
+
+# 制御文字は出力を崩すため空白に置き換える。改行も 1 行表示のため同様に扱う。
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]+")
+
+# 項目の状態を文字でも区別する。色だけに依存しないための記号 (docs/spec.md)。
+STATE_SYMBOL: Mapping[State, str] = {
+    State.MERGED: "M",
+    State.OPEN: ">",
+    State.CLOSED: "X",
+    State.BRANCH: ".",
+    State.LOCAL: "L",
+}
+
+STATE_LABEL: Mapping[State, str] = {
+    State.MERGED: "merged",
+    State.OPEN: "open",
+    State.CLOSED: "closed",
+    State.BRANCH: "branch",
+    State.LOCAL: "local",
+}
+
+
+def sanitize_text(text: str) -> str:
+    """1 行に収め、制御文字を除く。エスケープは形式ごとに別途行う。"""
+    return " ".join(_CONTROL.sub(" ", text).split())
+
+
+def display_width(text: str) -> int:
+    """端末上の表示幅。東アジアの全角文字を 2 として数える。"""
+    width = 0
+    for char in text:
+        width += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+    return width
+
+
+def truncate_to_width(text: str, width: int, ellipsis: str = "…") -> str:
+    if display_width(text) <= width:
+        return text
+    limit = width - display_width(ellipsis)
+    result = []
+    used = 0
+    for char in text:
+        char_width = display_width(char)
+        if used + char_width > limit:
+            break
+        result.append(char)
+        used += char_width
+    return "".join(result) + ellipsis
+
+
+def pad_to_width(text: str, width: int) -> str:
+    return text + " " * max(0, width - display_width(text))
+
+
+@dataclass(frozen=True)
+class ItemView:
+    repo: Repo
+    item: Item
+    period: DateRange
+    summary: Summary | None
+
+    @property
+    def key(self) -> str:
+        return self.item.key
+
+    @property
+    def state(self) -> State:
+        return self.item.state
+
+    @property
+    def ref(self) -> str:
+        """`#12`。PR のない項目は `-` とし、種別は state で示す。"""
+        return "-" if self.item.pr is None else f"#{self.item.pr.number}"
+
+    @property
+    def ref_word(self) -> str:
+        """`#` と `:` を使えない Mermaid 向けの参照表記。PR のない項目は空。"""
+        return "" if self.item.pr is None else f"PR{self.item.pr.number}"
+
+    @property
+    def period_text(self) -> str:
+        return f"{short_date(self.item.start)} .. {short_date(self.item.end)}"
+
+    @property
+    def stats_text(self) -> str:
+        count = len(self.item.commits)
+        unit = "commit" if count == 1 else "commits"
+        text = f"{count} {unit}  +{self.item.additions} -{self.item.deletions}"
+        if self.item.unpushed_count:
+            text += f"  ({self.item.unpushed_count} unpushed)"
+        return text
+
+    @property
+    def extract_text(self) -> str:
+        parts: list[str] = []
+        types = self.item.extract.commit_types
+        if types:
+            ordered = sorted(types.items(), key=lambda kv: (-kv[1], kv[0]))
+            parts.append("types: " + ", ".join(f"{name} {count}" for name, count in ordered))
+        if self.item.extract.top_paths:
+            parts.append("paths: " + ", ".join(sanitize_text(p) for p in self.item.extract.top_paths))
+        if self.item.pr is not None:
+            parts.append(f"comments {self.item.pr.comment_count}")
+            if self.item.pr.review_decision:
+                parts.append(f"review {sanitize_text(self.item.pr.review_decision)}")
+        if self.item.ahead is not None and self.item.behind is not None:
+            parts.append(f"ahead {self.item.ahead} / behind {self.item.behind}")
+        return " | ".join(parts)
+
+    @property
+    def title(self) -> str | None:
+        return None if self.item.pr is None else sanitize_text(self.item.pr.title)
+
+    @property
+    def development(self) -> str | None:
+        return None if self.summary is None else sanitize_text(self.summary.development)
+
+    @property
+    def discussion(self) -> str | None:
+        if self.summary is None or self.summary.discussion is None:
+            return None
+        return sanitize_text(self.summary.discussion)
+
+
+@dataclass(frozen=True)
+class RepoView:
+    repo: Repo
+    label: str
+    items: tuple[ItemView, ...]
+    weekly: tuple[int, ...]
+
+    @property
+    def total(self) -> int:
+        return sum(self.weekly)
+
+
+@dataclass(frozen=True)
+class ReportView:
+    report: Report
+    scope: str
+    weeks: tuple[date, ...]
+    repos: tuple[RepoView, ...]
+
+    @property
+    def range(self) -> DateRange:
+        return self.report.range
+
+    @property
+    def title(self) -> str:
+        return f"dev-trend  {self.scope}  {self.range.start.isoformat()} .. {self.range.end.isoformat()}"
+
+    @property
+    def week_labels(self) -> tuple[str, ...]:
+        return tuple(week_label(week) for week in self.weeks)
+
+    def all_items(self) -> list[ItemView]:
+        return [item for repo in self.repos for item in repo.items]
+
+    @staticmethod
+    def build(report: Report, summaries: Mapping[str, Summary]) -> ReportView:
+        owners = sorted({repo.owner for repo in report.repos})
+        single_owner = len(owners) == 1
+        scope = f"{owners[0]}/*" if single_owner else ", ".join(f"{o}/*" for o in owners) or "-"
+        weeks = tuple(weeks_in(report.range))
+
+        repos: list[RepoView] = []
+        for repo in report.repos:
+            counts = {w.week: w.count for w in repo.weekly_commits}
+            items: list[ItemView] = []
+            for item in repo.items:
+                period = clamp(item.period, report.range)
+                if period is None:
+                    continue
+                items.append(ItemView(repo=repo, item=item, period=period, summary=summaries.get(item.key)))
+            items.sort(key=lambda v: (v.item.start, v.item.end, v.item.key))
+            repos.append(
+                RepoView(
+                    repo=repo,
+                    label=repo.id.split("/", 1)[1] if single_owner else repo.id,
+                    items=tuple(items),
+                    weekly=tuple(counts.get(week, 0) for week in weeks),
+                )
+            )
+        return ReportView(report=report, scope=scope, weeks=weeks, repos=tuple(repos))

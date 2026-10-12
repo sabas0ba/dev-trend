@@ -188,50 +188,91 @@ summaries/
 - 要約の文字列は形式ごとにエスケープする
 - HTML は `prefers-color-scheme` による明暗の切り替えに対応する
 
-ASCII の出力イメージ (ダミーデータ、1 文字が 1 日):
+### 記号と色の対応
+
+| state | ASCII | HTML / Mermaid |
+|---|---|---|
+| merged | `=` の後に `M` | 青の bar、終端記号 `M` / `done` |
+| open | `=` の後に `>` | 緑の bar、終端記号 `>` / `active` |
+| closed | `=` の後に `X` | 橙の bar、終端記号 `X` / `crit` |
+| branch | `=` の後、範囲の末尾まで `.` | 灰の bar と点線の尾、終端記号 `.` / 無印 (名前に `branch`) |
+| local | `=` の末尾が `L`、以降 `.` | 破線の枠だけの bar、終端記号 `L` / 無印 (名前に `local`) |
+
+未 push のコミットは ASCII では当該日の桁を `~` にし、HTML では白抜きの点で示す。PR 番号は `#12`、PR のない項目は `-` とする。Mermaid のタスク名は `#` と `:` を使えないため `PR12` と書く。
+
+HTML の配色は、状態の 3 色 (全組合せ) とリポジトリ系列の 8 色 (隣接組合せ) を色覚多様性と対比の検査にかけた値を使い、明暗の双方で検証している。系列が 8 を超えるリポジトリは「Other」に畳む。
+
+### ASCII の出力例
+
+`tests/fixtures/sample.json` に対する実際の出力 (`tests/expected/sample.txt` の図の部分。1 文字が 1 日)。
 
 ```
 dev-trend  sample-user/*  2026-08-10 .. 2026-10-05
-legend: = active  M merged  X closed  > open  . no activity (no PR)
+legend: = active  ~ unpushed  M merged  X closed  > open  . no activity (no PR)  L local
 
-                        |08-10 |08-17 |08-24 |08-31 |09-07 |09-14 |09-21 |09-28
+                        |08-10 |08-17 |08-24 |08-31 |09-07 |09-14 |09-21 |09-28 |
 vrc_sabatools
-  feat/mesh-utils   #12   ============M
-  fix/bone-rename   #13                 ==M
-  feat/world-bake   #15                                    ===================>
-  exp/gpu-skin        -         =============...................................
+  feat/mesh-utils  #12  =============M
+  exp/gpu-skin       -          =============....................................
+  fix/bone-rename  #13                ===M
+  feat/world-bake  #15                                     ====================>
+                        開発: ワールド用ライトベイク設定の一括適用を追加。Editor…
 texloom
-  feat/noise-fbm     #4                      ==========M
-  feat/export-png    #5                              ====X
-  feat/tiling        #7                                              ==========>
+  feat/noise-fbm    #4                       ===========M
+  feat/export-png   #5                               =====X
+  feat/tiling       #7                                               =========~~>
+                        開発: タイリング可能なノイズ出力を追加。src/tiling 配下…
+  exp/scratch        -                                                   ~===L...
 
-weekly commits            W33 W34 W35 W36 W37 W38 W39 W40   total
-  vrc_sabatools             9  14   6   2   1   7  11   8      58
-  texloom                   0   0   1  12   9   2   5  10      39
+weekly commits           W33 W34 W35 W36 W37 W38 W39 W40 W41   total
+  vrc_sabatools            9  14   6   2   1   7  11   8   3      61
+  texloom                  0   0   1  12   9   2   5  10   4      43
 ```
 
-要約 1 件の出力イメージ:
+詳細は図の後ろに項目ごとに並ぶ。
 
 ```
 feat/world-bake #15  open  09-14 .. 10-03  7 commits  +412 -88
+  title: World bake profile
+  types: feat 4, docs 1, fix 1, refactor 1 | paths: Editor/Bake, Docs | comments 5 | review REVIEW_REQUIRED | ahead 7 / behind 2
   開発: ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。
   議論: 既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。
 ```
 
-Mermaid の出力イメージ:
+1 文字あたりの日数は 1、2、7 から、図の横幅が 84 文字以下になる最小の値を選ぶ。
+
+### Mermaid の出力例
+
+同じ fixture に対する gantt (`tests/expected/sample.md`)。期間は開始日と日数で表し、1 日の項目も描ける。週次推移はリポジトリごとに `xychart-beta` で出力する。
 
 ```mermaid
 gantt
-    title dev-trend 2026-08-10 .. 2026-10-05
+    title dev-trend sample-user/* 2026-08-10 .. 2026-10-05
     dateFormat YYYY-MM-DD
     axisFormat %m-%d
+    section vrc_sabatools
+    feat/mesh-utils PR12 merged :done, 2026-08-10, 13d
+    exp/gpu-skin branch :2026-08-18, 13d
+    fix/bone-rename PR13 merged :done, 2026-08-24, 3d
+    feat/world-bake PR15 open :active, 2026-09-14, 20d
     section texloom
-    feat/noise-fbm PR4 merged     :done,   2026-08-31, 2026-09-10
-    feat/export-png PR5 closed    :crit,   2026-09-08, 2026-09-12
-    feat/tiling PR7 open          :active, 2026-09-24, 2026-10-04
+    feat/noise-fbm PR4 merged :done, 2026-08-31, 11d
+    feat/export-png PR5 closed :crit, 2026-09-08, 5d
+    feat/tiling PR7 open :active, 2026-09-24, 11d
+    exp/scratch local :2026-09-28, 5d
 ```
 
-HTML の表示イメージは、利用者が保持するモック `dev-trend-report-mock.html` を基準とする。モックは要約の詳細パネルを含まない。上記の ASCII と Mermaid の例は手書きであり、描画確認は行っていない。実装時に実際の出力で確認し、本ページを更新する。
+### HTML
+
+単一ファイルで、CSS と SVG を内包し、外部資源を参照しない。構成は次のとおり。
+
+1. 凡例 (状態、コミット点、未 push)
+2. リポジトリごとのスイムレーン。bar の選択で詳細へ移動し、選択中の詳細を強調する
+3. 週次コミット数の積み上げ棒と、同じ値の表
+4. 項目の一覧表
+5. 項目ごとの詳細 (取得元、head、ahead/behind、PR の情報、抽出要約、文章要約、コミット一覧)
+
+要約の見出しは bar の右に置き、右に余白が無い項目では bar の左に置く。表示の基準として想定していたモック `dev-trend-report-mock.html` は未入手のため、本構成は実装時に実際の描画を明暗双方で確認して定めた。
 
 ## CLI
 
@@ -250,12 +291,15 @@ HTML の表示イメージは、利用者が保持するモック `dev-trend-rep
 | `--out <dir>` | 全体 | 出力先。手元実行時の既定は `.work/out` |
 | `--repo` `--owner` `--local <path>` | collect | 対象の追加または上書き。繰り返し指定できる |
 | `--since` `--until` | collect、render | 対象期間 |
+| `--data <path>` | render | 正規化 JSON。省略時は `<out>/data.json` |
 | `--only <key または repo>` | prepare | 依頼対象の絞り込み |
 | `--force` | prepare | `input_hash` が一致する項目も依頼に載せる |
 | `--dry-run` | prepare | 依頼対象の一覧と理由を表示し、ファイルを書かない |
 | `--format html,ascii,mermaid` | render | 出力形式 (comma 区切り) |
 
 終了コード: 0 は成功、1 は処理の失敗、2 は引数の誤りと未実装のサブコマンド。
+
+render の出力ファイル名は形式ごとに固定とし、`<out>/report.html`、`<out>/report.txt`、`<out>/report.md` とする。`--since` / `--until` は正規化 JSON の期間を狭める方向にだけ働き、期間に重ならない項目と週を除く。
 
 ローカル実行:
 

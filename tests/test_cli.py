@@ -94,3 +94,39 @@ class MainTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenderCommandTest(unittest.TestCase):
+    def test_render_writes_requested_formats(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from tests.support import FIXTURES_DIR
+
+        # 一時ファイルはリポジトリ内の .work/ に置く (docs/development.md)。
+        work_dir = Path(__file__).resolve().parents[1] / ".work"
+        work_dir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = cli.main(
+                    [
+                        "--out", tmp,
+                        "render",
+                        "--data", str(FIXTURES_DIR / "sample.json"),
+                        "--format", "ascii,mermaid",
+                        "--since", "2026-09-01",
+                    ]
+                )
+            self.assertEqual(code, cli.EXIT_OK)
+            self.assertTrue((Path(tmp) / "report.txt").is_file())
+            self.assertTrue((Path(tmp) / "report.md").is_file())
+            self.assertFalse((Path(tmp) / "report.html").exists())
+            self.assertIn("2026-09-01 .. 2026-10-05", (Path(tmp) / "report.txt").read_text(encoding="utf-8"))
+
+    def test_render_missing_data_fails(self) -> None:
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = cli.main(["--out", ".work/none", "render", "--data", ".work/does-not-exist.json"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("正規化 JSON がない", stderr.getvalue())

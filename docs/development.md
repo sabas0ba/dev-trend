@@ -70,6 +70,16 @@ nix flake check        # make check をサンドボックス内で再実行す�
 - renderer: 固定の正規化 JSON に対する出力を期待値ファイルと比較する。HTML はエスケープの検証を含める
 - リポジトリ構成: 固定の整合 (`.python-version`、`flake.nix` と `flake.lock`、action の SHA 固定) を `tests/test_repo.py` で検証する
 
+### 期待値ファイル
+
+renderer の出力は `tests/expected/` の期待値ファイルと比較する。出力の変更を意図した場合は次で更新し、差分を確認したうえでコミットに含める。
+
+```bash
+DEVTREND_UPDATE_EXPECTED=1 make test
+```
+
+HTML の見た目の変更は、生成した `report.html` を browser で明暗双方の配色で開いて確認する。
+
 ## 依存と固定
 
 - flake input、GitHub Actions、コンテナ image は revision、SHA、digest のいずれかで固定する。action は末尾コメントに対応する版を記す
@@ -98,7 +108,7 @@ nix flake check        # make check をサンドボックス内で再実行す�
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | 1 | 雛形: 開発シェル、`Makefile`、`AGENTS.md`、`CLAUDE.md`、CI、仕様の `docs/` への配置、CLI の引数体系 | 完了 |
-| 2 | データモデルと renderer: 固定の正規化 JSON から 3 形式を出力する (期待値テストを含む) | 未着手 |
+| 2 | データモデルと renderer: 固定の正規化 JSON から 3 形式を出力する (期待値テストを含む) | 完了 |
 | 3 | collector (GitHub API): fixture による変換テストを含む | 未着手 |
 | 4 | prepare と要約結果の検証、取り込み | 未着手 |
 | 5 | collector (ローカル clone) と両ソースの統合 | 未着手 |
