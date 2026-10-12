@@ -29,6 +29,9 @@ DAYS_PER_CHAR_CHOICES: Final = (1, 2, 7)
 
 LEGEND: Final = "legend: = active  ~ unpushed  M merged  X closed  > open  . no activity (no PR)  L local"
 
+# branch 名の表示幅の上限。長い名前で図が右に押し出されるのを防ぐ。
+MAX_BRANCH_WIDTH: Final = 40
+
 
 def choose_days_per_char(days: int) -> int:
     """横幅が MAX_COLUMNS 以下になる最小の縮尺。候補で収まらない長い期間は週の倍数で広げる。"""
@@ -89,7 +92,7 @@ class _Scale:
 
 def _label_widths(view: ReportView) -> tuple[int, int]:
     items = view.all_items()
-    branch_width = max([display_width(v.item.branch) for v in items] + [len("branch")])
+    branch_width = min(MAX_BRANCH_WIDTH, max([display_width(v.item.branch) for v in items] + [len("branch")]))
     ref_width = max([len(v.ref) for v in items] + [1])
     return branch_width, ref_width
 
@@ -104,7 +107,8 @@ def render_ascii(view: ReportView) -> str:
     for repo in view.repos:
         lines.append(repo.label)
         for item in repo.items:
-            label = "  " + pad_to_width(item.item.branch, branch_width) + "  " + item.ref.rjust(ref_width) + "  "
+            branch = truncate_to_width(item.item.branch, branch_width)
+            label = "  " + pad_to_width(branch, branch_width) + "  " + item.ref.rjust(ref_width) + "  "
             lines.append((label + scale.lane(item)).rstrip())
             if item.development:
                 text = truncate_to_width("開発: " + item.development, scale.columns)
