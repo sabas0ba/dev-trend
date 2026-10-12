@@ -130,3 +130,86 @@ class RenderCommandTest(unittest.TestCase):
             code = cli.main(["--out", ".work/none", "render", "--data", ".work/does-not-exist.json"])
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("正規化 JSON がない", stderr.getvalue())
+
+
+class CollectCommandTest(unittest.TestCase):
+    def setUp(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        work_dir = Path(__file__).resolve().parents[1] / ".work"
+        work_dir.mkdir(exist_ok=True)
+        self._tmp = tempfile.TemporaryDirectory(dir=work_dir)
+        self.out = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, argv, transport=None):
+        from datetime import date, datetime, timezone
+
+        from devtrend.github.client import GitHubClient
+        from tests.support import RecordedTransport
+
+        transport = transport or RecordedTransport.from_fixture("texloom.json")
+        factory = lambda token: GitHubClient(token=token, transport=transport, sleep=lambda _s: None)  # noqa: E731
+        args = cli.build_parser().parse_args(["--out", str(self.out), *argv])
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = cli.run_collect(
+                args,
+                client_factory=factory,
+                today=date(2026, 10, 5),
+                now=datetime(2026, 10, 5, 1, 2, 3, tzinfo=timezone.utc),
+            )
+        return code, stderr.getvalue(), transport
+
+    def test_collect_writes_data_json(self) -> None:
+        import json
+
+        code, log, _ = self._run(["collect", "--repo", "sample-user/texloom", "--since", "2026-08-31"])
+        self.assertEqual(code, cli.EXIT_OK, log)
+        data = json.loads((self.out / "data.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["range"], {"start": "2026-08-31", "end": "2026-10-05"})
+        self.assertEqual([r["id"] for r in data["repos"]], ["sample-user/texloom"])
+        self.assertEqual(len(data["repos"][0]["items"]), 3)
+        self.assertIn("collect sample-user/texloom: 3 items", log)
+        self.assertNotIn("secret", log)
+
+    def test_default_range_is_recent_weeks(self) -> None:
+        from datetime import date
+
+        bounds = cli.default_range(8, date(2026, 10, 5))
+        self.assertEqual((bounds.start, bounds.end), (date(2026, 8, 17), date(2026, 10, 5)))
+        bounds = cli.default_range(1, date(2026, 10, 7))
+        self.assertEqual((bounds.start, bounds.end), (date(2026, 10, 5), date(2026, 10, 7)))
+
+    def test_owner_targets_and_exclude_from_config(self) -> None:
+        (self.out / "dev-trend.toml").write_text(
+            '[targets]\nowners = ["sample-user"]\nexclude = ["sample-user/vrc_sabatools"]\n', encoding="utf-8"
+        )
+        code, log, transport = self._run(
+            ["--config", str(self.out / "dev-trend.toml"), "collect", "--since", "2026-08-31"]
+        )
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertFalse(any("vrc_sabatools" in url for url in transport.urls()))
+
+    def test_no_targets_is_error(self) -> None:
+        code, log, _ = self._run(["collect"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("対象リポジトリがない", log)
+
+    def test_local_is_not_implemented_yet(self) -> None:
+        code, log, _ = self._run(["collect", "--local", "/x"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("段階 5", log)
+
+    def test_missing_explicit_config_is_error(self) -> None:
+        code, log, _ = self._run(["--config", str(self.out / "nope.toml"), "collect", "--repo", "a/b"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("設定ファイルがない", log)
+
+    def test_private_repo_error_is_reported(self) -> None:
+        code, log, _ = self._run(["collect", "--repo", "sample-user/secret", "--since", "2026-08-31"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("private", log)
