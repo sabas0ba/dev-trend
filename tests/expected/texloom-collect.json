@@ -96,7 +96,7 @@
           }
         },
         {
-          "key": "sample-user/texloom/branch-exp-gpu-skin",
+          "key": "sample-user/texloom/branch-exp-2Fgpu--skin",
           "branch": "exp/gpu-skin",
           "sources": [
             "github"

@@ -119,7 +119,7 @@ class CollectorTest(ExpectedFileMixin):
         by_key = {item.key: item for item in repo.items}
         self.assertEqual(
             list(by_key),
-            ["sample-user/texloom/pr-4", "sample-user/texloom/branch-exp-gpu-skin", "sample-user/texloom/pr-7"],
+            ["sample-user/texloom/pr-4", "sample-user/texloom/branch-exp-2Fgpu--skin", "sample-user/texloom/pr-7"],
         )
         pr7 = by_key["sample-user/texloom/pr-7"]
         self.assertEqual(pr7.state, State.OPEN)
@@ -142,7 +142,7 @@ class CollectorTest(ExpectedFileMixin):
         # Fixes #3 は PR を指すため closing_issues に含めない。
         self.assertEqual(pr4.pr.closing_issues, ())
 
-        branch = by_key["sample-user/texloom/branch-exp-gpu-skin"]
+        branch = by_key["sample-user/texloom/branch-exp-2Fgpu--skin"]
         self.assertEqual(branch.state, State.BRANCH)
         self.assertEqual((branch.ahead, branch.behind), (2, 5))
         self.assertIsNone(branch.discussion)
@@ -160,6 +160,27 @@ class CollectorTest(ExpectedFileMixin):
         # 同じコミットの詳細は 1 回だけ取得する。
         detail_urls = [u for u in urls if "/commits/0000" in u]
         self.assertEqual(len(detail_urls), len(set(detail_urls)))
+
+    def test_paged_compare_and_commit_files_are_merged(self) -> None:
+        repo = collect_repo(self.client, "sample-user/texloom", self.options)
+        by_key = {item.key: item for item in repo.items}
+        branch = by_key["sample-user/texloom/branch-exp-2Fgpu--skin"]
+        self.assertEqual([c.sha[-4:] for c in branch.commits], ["2001", "2002"])
+        pr7 = by_key["sample-user/texloom/pr-7"]
+        # コミット 0701 の 2 ページ目にある tests/ が top_paths に含まれる。
+        self.assertEqual(pr7.extract.top_paths, ("src/tiling", "tests"))
+
+    def test_compare_refs_are_percent_encoded(self) -> None:
+        from devtrend.github.collector import _ref_path
+
+        self.assertEqual(_ref_path("feat/x"), "feat/x")
+        self.assertEqual(_ref_path("topic#1 x"), "topic%231%20x")
+        self.assertEqual(_ref_path("日本語"), "%E6%97%A5%E6%9C%AC%E8%AA%9E")
+
+    def test_empty_repository_yields_empty_repo(self) -> None:
+        repo = collect_repo(self.client, "sample-user/empty", self.options)
+        self.assertEqual(repo.items, ())
+        self.assertEqual(repo.weekly_commits, ())
 
     def test_private_repo_is_rejected(self) -> None:
         with self.assertRaises(CollectError):
@@ -182,10 +203,17 @@ class CollectorTest(ExpectedFileMixin):
 
 
 class HelpersTest(unittest.TestCase):
-    def test_branch_key_segment(self) -> None:
-        self.assertEqual(branch_key_segment("feat/tiling"), "branch-feat-tiling")
-        self.assertEqual(branch_key_segment("日本語/x y"), "branch--x-y".replace("--", "-") if False else "branch-x-y")
-        self.assertEqual(branch_key_segment("release/v1.2.3"), "branch-release-v1.2.3")
+    def test_branch_key_segment_is_injective(self) -> None:
+        from devtrend.keys import validate_key
+
+        self.assertEqual(branch_key_segment("feat/tiling"), "branch-feat-2Ftiling")
+        self.assertEqual(branch_key_segment("feat-x"), "branch-feat--x")
+        self.assertEqual(branch_key_segment("release/v1.2.3"), "branch-release-2Fv1.2.3")
+        names = ["feat/x", "feat-x", "feat_x", "feat x", "feat#x", "日本語/x", "a--b", "a-2Fb"]
+        segments = {branch_key_segment(n) for n in names}
+        self.assertEqual(len(segments), len(names))
+        for segment in segments:
+            validate_key(f"owner/repo/{segment}")
 
     def test_parse_closing_issues(self) -> None:
         self.assertEqual(parse_closing_issues("Closes #12, fixes #3 and resolved: #12"), (12, 3))

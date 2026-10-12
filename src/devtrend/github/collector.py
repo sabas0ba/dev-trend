@@ -7,13 +7,14 @@ API の応答は信頼せず、必要なフィールドだけを型を確かめ�
 from __future__ import annotations
 
 import re
+import urllib.parse
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any, Final
 
 from devtrend.extract import build_extract
-from devtrend.github.client import GitHubClient
+from devtrend.github.client import API_ROOT, GitHubClient, GitHubError, parse_next_link
 from devtrend.hashing import compute_input_hash
 from devtrend.model import (
     Comment,
@@ -34,8 +35,9 @@ _CLOSING_KEYWORD: Final = re.compile(
     r"\b(?:close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)\s*:?\s+#(\d+)", re.IGNORECASE
 )
 
-# branch 名を key の要素に使うための置換。key に使えない文字を `-` にする。
-_KEY_UNSAFE: Final = re.compile(r"[^A-Za-z0-9._-]+")
+# branch 名を key の要素に符号化する。`-` を escape 文字とし、`-` 自体は `--`、それ以外の
+# key に使えない文字は UTF-8 の各バイトを `-XX` にする。単射なので別名の branch が衝突しない。
+_KEY_PLAIN: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._")
 
 
 class CollectError(RuntimeError):
@@ -122,8 +124,37 @@ def _login(data: Any) -> str:
 
 
 def branch_key_segment(branch: str) -> str:
-    """branch 名から key の末尾要素を作る。`feat/x` は `branch-feat-x` になる。"""
-    return "branch-" + _KEY_UNSAFE.sub("-", branch).strip("-.")
+    """branch 名から key の末尾要素を作る。`feat/x` は `branch-feat-2Fx`、`feat-x` は `branch-feat--x`。"""
+    encoded: list[str] = []
+    for char in branch:
+        if char in _KEY_PLAIN:
+            encoded.append(char)
+        elif char == "-":
+            encoded.append("--")
+        else:
+            encoded.extend(f"-{byte:02X}" for byte in char.encode("utf-8"))
+    return "branch-" + "".join(encoded)
+
+
+def _ref_path(ref: str) -> str:
+    """branch 名を URL のパスに埋め込む。`/` は compare の記法として残し、それ以外を符号化する。"""
+    return urllib.parse.quote(ref, safe="/")
+
+
+def _paged_object(ctx: _Context, path: str, list_key: str) -> tuple[Mapping[str, Any], list[Any]]:
+    """object を返すが一部の配列だけが paging される endpoint (compare、commit) を最後まで読む。"""
+    url: str | None = f"{API_ROOT}{path}?per_page=100"
+    first: Mapping[str, Any] | None = None
+    items: list[Any] = []
+    while url:
+        body, headers = ctx.client.get_url(url)
+        data = _mapping(body, path)
+        if first is None:
+            first = data
+        items.extend(data.get(list_key) or [])
+        url = parse_next_link(headers.get("Link"))
+    assert first is not None
+    return first, items
 
 
 def parse_closing_issues(body: str) -> tuple[int, ...]:
@@ -153,10 +184,11 @@ def list_owner_repos(client: GitHubClient, owner: str, include_forks: bool = Fal
 
 def _commit_detail(ctx: _Context, sha: str) -> _CommitDetail:
     if sha not in ctx.details:
-        data = _mapping(ctx.client.get(f"{ctx.repo_path}/commits/{sha}"), "commit")
+        # 変更ファイルが 300 を超えるコミットは files だけが page 分割される。
+        data, raw_files = _paged_object(ctx, f"{ctx.repo_path}/commits/{sha}", "files")
         stats = data.get("stats") if isinstance(data.get("stats"), Mapping) else {}
         files: list[tuple[str, int]] = []
-        for entry in data.get("files") or []:
+        for entry in raw_files:
             if isinstance(entry, Mapping) and isinstance(entry.get("filename"), str):
                 files.append((entry["filename"], _int(entry, "changes", 0)))
         ctx.details[sha] = _CommitDetail(
@@ -224,7 +256,14 @@ def _weekly_commits(ctx: _Context, default_branch: str) -> tuple[WeeklyCount, ..
         "since": f"{bounds.start.isoformat()}T00:00:00Z",
         "until": f"{bounds.end.isoformat()}T23:59:59Z",
     }
-    for entry in ctx.client.paginate(f"{ctx.repo_path}/commits", params):
+    try:
+        entries = list(ctx.client.paginate(f"{ctx.repo_path}/commits", params))
+    except GitHubError as error:
+        # コミットの無い空のリポジトリは 409 を返す。項目も週次も無い Repo として扱う。
+        if error.status == 409:
+            return ()
+        raise
+    for entry in entries:
         data = _mapping(entry, "commits")
         inner = _mapping(data.get("commit"), "commit")
         author = inner.get("author") if isinstance(inner.get("author"), Mapping) else {}
@@ -334,7 +373,7 @@ def _pr_item(ctx: _Context, data: Mapping[str, Any]) -> Item | None:
 
     ahead = behind = None
     if state is State.OPEN:
-        compare = _mapping(ctx.client.get(f"{ctx.repo_path}/compare/{_str(base, 'ref')}...{head_sha}"), "compare")
+        compare, _ = _paged_object(ctx, f"{ctx.repo_path}/compare/{_ref_path(_str(base, 'ref'))}...{head_sha}", "commits")
         ahead = _int(compare, "ahead_by", 0)
         behind = _int(compare, "behind_by", 0)
 
@@ -384,8 +423,11 @@ def _pull_requests(ctx: _Context) -> list[Item]:
 
 
 def _branch_item(ctx: _Context, default_branch: str, name: str, head_sha: str) -> Item | None:
-    compare = _mapping(ctx.client.get(f"{ctx.repo_path}/compare/{default_branch}...{name}"), "compare")
-    raw = _raw_commits(compare.get("commits") or [])
+    # 250 コミットを超える差分は page 分割されるため、commits を最後まで集める。
+    compare, raw_entries = _paged_object(
+        ctx, f"{ctx.repo_path}/compare/{_ref_path(default_branch)}...{_ref_path(name)}", "commits"
+    )
+    raw = _raw_commits(raw_entries)
     if not raw:
         return None
     start = raw[0].date
