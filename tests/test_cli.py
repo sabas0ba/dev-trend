@@ -84,12 +84,12 @@ class MainTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, cli.EXIT_OK)
         self.assertEqual(stdout.getvalue().strip(), f"devtrend {__version__}")
 
-    def test_unimplemented_subcommand_fails_explicitly(self) -> None:
+    def test_missing_data_is_reported(self) -> None:
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
-            code = cli.main(["check"])
-        self.assertEqual(code, cli.EXIT_USAGE)
-        self.assertIn("未実装", stderr.getvalue())
+            code = cli.main(["--out", ".work/none", "check"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("正規化 JSON がない", stderr.getvalue())
 
 
 if __name__ == "__main__":
@@ -213,3 +213,79 @@ class CollectCommandTest(unittest.TestCase):
         code, log, _ = self._run(["collect", "--repo", "sample-user/secret", "--since", "2026-08-31"])
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("private", log)
+
+
+class PrepareAndCheckTest(unittest.TestCase):
+    def setUp(self) -> None:
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        from tests.support import FIXTURES_DIR
+
+        work_dir = Path(__file__).resolve().parents[1] / ".work"
+        work_dir.mkdir(exist_ok=True)
+        self._tmp = tempfile.TemporaryDirectory(dir=work_dir)
+        self.out = Path(self._tmp.name)
+        shutil.copy(FIXTURES_DIR / "sample.json", self.out / "data.json")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, argv):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = cli.main(["--out", str(self.out), *argv])
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def _write_summary(self, key: str, **overrides) -> None:
+        import json
+
+        from devtrend.summaries import summary_path
+
+        item = next(i for _r, i in __import__("devtrend.model", fromlist=["load_report"]).load_report(self.out / "data.json").items() if i.key == key)
+        data = {"schema_version": 1, "key": key, "input_hash": item.input_hash, "development": "開発の要約。"}
+        data.update(overrides)
+        (self.out / "summaries").mkdir(exist_ok=True)
+        summary_path(self.out / "summaries", key).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def test_prepare_dry_run_lists_without_writing(self) -> None:
+        code, out, err = self._run(["prepare", "--dry-run"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(out.count("missing "), 8)
+        self.assertFalse((self.out / "requests").exists())
+
+    def test_prepare_writes_bundle_and_render_adopts_summary(self) -> None:
+        self._write_summary("sample-user/texloom/pr-7", discussion="議論の要約。")
+        code, out, err = self._run(["prepare"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertIn("(7 件)", err)
+        self.assertTrue((self.out / "requests" / "manifest.json").is_file())
+        self.assertFalse((self.out / "requests" / "context" / "sample-user__texloom__pr-7.md").exists())
+
+        code, out, err = self._run(["render", "--format", "ascii"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        text = (self.out / "report.txt").read_text(encoding="utf-8")
+        self.assertIn("開発: 開発の要約。", text)
+        self.assertIn("議論: 議論の要約。", text)
+
+    def test_invalid_summary_is_reported_and_not_adopted(self) -> None:
+        self._write_summary("sample-user/texloom/pr-7", development="x" * 500)
+        code, out, err = self._run(["render", "--format", "ascii"])
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertIn("warning: 要約結果を採用しない", err)
+        self.assertNotIn("開発: x", (self.out / "report.txt").read_text(encoding="utf-8"))
+
+        code, out, err = self._run(["check"])
+        self.assertEqual(code, cli.EXIT_ERROR)
+        self.assertIn("invalid: 1", out)
+
+        code, out, err = self._run(["prepare", "--dry-run"])
+        self.assertIn("invalid  sample-user/texloom/pr-7", out)
+
+    def test_check_passes_when_all_files_are_valid(self) -> None:
+        self._write_summary("sample-user/texloom/pr-7")
+        code, out, err = self._run(["check"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertIn("valid: 1 / 8", out)
+        self.assertIn("missing  sample-user/texloom/pr-4", out)

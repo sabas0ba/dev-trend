@@ -20,8 +20,10 @@ from devtrend.config import Config, ConfigError, load_config
 from devtrend.github.client import GitHubClient, GitHubError
 from devtrend.github.collector import CollectError, CollectOptions, collect_repo, list_owner_repos
 from devtrend.model import DateRange, ModelError, Report, dump_report, load_report
+from devtrend.prepare import build_bundle, select_entries, write_bundle
 from devtrend.render import OUTPUT_FILES, render_all
 from devtrend.select import narrow_range, parse_day
+from devtrend.summaries import SUMMARIES_DIR, SummaryLoad, load_summaries
 from devtrend.timeline import week_start
 
 # 認証トークンを受け取る環境変数。値はログと生成物に出力しない。
@@ -100,16 +102,13 @@ def build_parser() -> argparse.ArgumentParser:
     _add_range_arguments(collect)
 
     prepare = subparsers.add_parser("prepare", help="要約の依頼バンドルを出力する")
+    _add_data_arguments(prepare)
     prepare.add_argument("--only", action="append", default=[], metavar="KEY_OR_REPO", help="依頼対象を項目 key またはリポジトリで絞り込む")
     prepare.add_argument("--force", action="store_true", help="input_hash が一致する項目も依頼に載せる")
     prepare.add_argument("--dry-run", action="store_true", help="依頼対象と理由を表示し、ファイルを書かない")
 
     render = subparsers.add_parser("render", help="要約結果を検証して取り込み、指定形式を出力する")
-    render.add_argument(
-        "--data",
-        metavar="PATH",
-        help=f"正規化 JSON (既定: <out>/{DATA_FILE})",
-    )
+    _add_data_arguments(render)
     _add_range_arguments(render)
     render.add_argument(
         "--format",
@@ -120,9 +119,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="出力形式 (comma 区切り)",
     )
 
-    subparsers.add_parser("check", help="要約結果の検証だけを行い、結果を報告する")
+    check = subparsers.add_parser("check", help="要約結果の検証だけを行い、結果を報告する")
+    _add_data_arguments(check)
 
     return parser
+
+
+def _add_data_arguments(parser: argparse.ArgumentParser) -> None:
+    # prepare、render、check は同じ入力 (正規化 JSON と要約結果) を読む。
+    parser.add_argument("--data", metavar="PATH", help=f"正規化 JSON (既定: <out>/{DATA_FILE})")
+    parser.add_argument("--summaries", metavar="DIR", help=f"要約結果のディレクトリ (既定: <out>/{SUMMARIES_DIR})")
 
 
 def _error(message: str) -> int:
@@ -216,40 +222,86 @@ def run_collect(
     return EXIT_OK
 
 
-def run_render(args: argparse.Namespace) -> int:
+def _load_inputs(args: argparse.Namespace) -> tuple[Report, SummaryLoad, Config]:
+    """正規化 JSON、要約結果、設定を読む。失敗は ModelError / ConfigError / FileNotFoundError。"""
+    config = _load_config(args)
     out_dir = Path(args.out)
     data_path = Path(args.data) if args.data else out_dir / DATA_FILE
     if not data_path.is_file():
-        return _error(f"正規化 JSON がない: {data_path}")
+        raise FileNotFoundError(f"正規化 JSON がない: {data_path}")
+    report = load_report(data_path)
+    summaries_dir = Path(args.summaries) if args.summaries else out_dir / SUMMARIES_DIR
+    load = load_summaries(summaries_dir, report, config.summary.max_chars)
+    return report, load, config
+
+
+def _report_problems(load: SummaryLoad) -> None:
+    for problem in load.problems:
+        _log(f"warning: 要約結果を採用しない: {problem}")
+
+
+def run_render(args: argparse.Namespace) -> int:
     try:
-        report = load_report(data_path)
+        report, load, _config = _load_inputs(args)
         since = None if args.since is None else parse_day(args.since)
         until = None if args.until is None else parse_day(args.until)
         report = narrow_range(report, since, until)
-    except (ModelError, ValueError) as error:
+    except (ModelError, ConfigError, ValueError, FileNotFoundError) as error:
         return _error(str(error))
+    _report_problems(load)
 
-    # 要約結果の読み込みと検証は実装段階 4 で追加する。それまでは抽出要約のみで出力する。
-    outputs = render_all(report, args.formats, summaries={})
+    outputs = render_all(report, args.formats, summaries=load.valid)
+    out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, content in outputs.items():
         path = out_dir / OUTPUT_FILES[name]
         path.write_text(content, encoding="utf-8")
-        print(f"devtrend: {name} -> {path}")
+        _log(f"{name} -> {path}")
     return EXIT_OK
 
 
-def _not_implemented(args: argparse.Namespace) -> int:
-    # 各段階の実装は docs/development.md の「実装の進め方」に従って追加する。
-    print(f"devtrend: サブコマンド {args.command!r} は未実装です", file=sys.stderr)
-    return EXIT_USAGE
+def run_prepare(args: argparse.Namespace, now: datetime | None = None) -> int:
+    try:
+        report, load, config = _load_inputs(args)
+    except (ModelError, ConfigError, ValueError, FileNotFoundError) as error:
+        return _error(str(error))
+    _report_problems(load)
+
+    entries = select_entries(
+        report, load, only=args.only, force=args.force, disable_for=config.summary.disable_for
+    )
+    if args.dry_run:
+        for entry in entries:
+            print(f"{entry.reason:8} {entry.key}")
+        _log(f"{len(entries)} 件を依頼する (dry-run、書き込みなし)")
+        return EXIT_OK
+
+    bundle = build_bundle(report, entries, config.summary.language, config.summary.max_chars, generated_at=now)
+    requests_dir = write_bundle(bundle, Path(args.out))
+    _log(f"requests -> {requests_dir} ({len(entries)} 件)")
+    return EXIT_OK
+
+
+def run_check(args: argparse.Namespace) -> int:
+    try:
+        report, load, _config = _load_inputs(args)
+    except (ModelError, ConfigError, ValueError, FileNotFoundError) as error:
+        return _error(str(error))
+    _report_problems(load)
+    total = len(report.items())
+    print(f"valid: {len(load.valid)} / {total}, stale: {len(load.stale)}, missing: {len(load.missing)}, invalid: {len(load.problems)}")
+    for key in load.stale:
+        print(f"stale    {key}")
+    for key in load.missing:
+        print(f"missing  {key}")
+    return EXIT_ERROR if load.problems else EXIT_OK
 
 
 COMMANDS: Final[dict[str, Callable[[argparse.Namespace], int]]] = {
     "collect": run_collect,
-    "prepare": _not_implemented,
+    "prepare": run_prepare,
     "render": run_render,
-    "check": _not_implemented,
+    "check": run_check,
 }
 
 
