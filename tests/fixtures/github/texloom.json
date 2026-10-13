@@ -8,7 +8,7 @@
   },
   "https://api.github.com/repos/sample-user/texloom/commits?per_page=100&sha=main&since=2026-08-31T00%3A00%3A00Z&until=2026-10-05T23%3A59%3A59Z": {
     "headers": {
-      "Link": "<https://api.github.com/repos/sample-user/texloom/commits?page=2&per_page=100&sha=main&since=2026-08-31T00%3A00%3A00Z&until=2026-10-05T23%3A59%3A59Z>; rel=\"next\", <https://api.github.com/x?page=2>; rel=\"last\""
+      "Link": "<https://api.github.com/repositories/1312095024/commits?page=2&per_page=100&sha=main&since=2026-08-31T00%3A00%3A00Z&until=2026-10-05T23%3A59%3A59Z>; rel=\"next\", <https://api.github.com/x?page=2>; rel=\"last\""
     },
     "body": [
       {

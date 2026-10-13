@@ -67,6 +67,24 @@ def urllib_transport(request: urllib.request.Request) -> Response:
         raise TransportError(urllib.parse.urlsplit(request.full_url).path, str(reason)) from None
 
 
+def next_page_url(current_url: str, link_header: str | None) -> str | None:
+    """次ページの URL を、現在の URL のパスとクエリに `page` だけを付け替えて作る。
+
+    GitHub の `Link` は `/repositories/<数値 ID>/...` 形式の URL を返すことがあり、owner/name
+    形式しか通さない経路 (proxy) で失敗する。ページ番号だけを借り、要求先は変えない。
+    """
+    next_url = parse_next_link(link_header)
+    if next_url is None:
+        return None
+    page = urllib.parse.parse_qs(urllib.parse.urlsplit(next_url).query).get("page")
+    if not page:
+        return next_url
+    parts = urllib.parse.urlsplit(current_url)
+    params = dict(urllib.parse.parse_qsl(parts.query))
+    params["page"] = page[0]
+    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(sorted(params.items()))))
+
+
 def parse_next_link(link_header: str | None) -> str | None:
     """`Link` ヘッダから rel="next" の URL を取り出す。"""
     if not link_header:
@@ -146,7 +164,7 @@ class GitHubClient:
             if not isinstance(body, list):
                 raise GitHubError(200, path, "配列の応答を期待した")
             yield from body
-            url = parse_next_link(headers.get("Link"))
+            url = next_page_url(url, headers.get("Link"))
 
 
 def _url(path: str, params: Mapping[str, str] | None) -> str:

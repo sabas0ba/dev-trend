@@ -13,6 +13,7 @@ from devtrend.github.client import (
     RateLimitError,
     Response,
     TransportError,
+    next_page_url,
     parse_next_link,
     urllib_transport,
 )
@@ -40,6 +41,18 @@ class LinkHeaderTest(unittest.TestCase):
         self.assertEqual(parse_next_link(header), "https://api.github.com/x?page=2")
         self.assertIsNone(parse_next_link('<https://api.github.com/x?page=1>; rel="prev"'))
         self.assertIsNone(parse_next_link(None))
+
+
+class NextPageTest(unittest.TestCase):
+    def test_keeps_original_path_and_takes_page(self) -> None:
+        current = "https://api.github.com/repos/o/r/commits?per_page=100&sha=main"
+        link = '<https://api.github.com/repositories/42/commits?page=2&per_page=100&sha=main>; rel="next"'
+        self.assertEqual(next_page_url(current, link), "https://api.github.com/repos/o/r/commits?page=2&per_page=100&sha=main")
+        self.assertIsNone(next_page_url(current, None))
+
+    def test_falls_back_to_link_without_page(self) -> None:
+        link = '<https://api.github.com/repos/o/r/commits?cursor=abc>; rel="next"'
+        self.assertEqual(next_page_url("https://api.github.com/repos/o/r/commits", link), "https://api.github.com/repos/o/r/commits?cursor=abc")
 
 
 class ClientTest(unittest.TestCase):

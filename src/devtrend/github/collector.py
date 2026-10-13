@@ -14,7 +14,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Final
 
 from devtrend.extract import build_extract
-from devtrend.github.client import API_ROOT, GitHubClient, GitHubError, parse_next_link
+from devtrend.github.client import API_ROOT, GitHubClient, GitHubError, next_page_url
 from devtrend.hashing import compute_input_hash
 from devtrend.model import (
     Comment,
@@ -152,7 +152,7 @@ def _paged_object(ctx: _Context, path: str, list_key: str) -> tuple[Mapping[str,
         if first is None:
             first = data
         items.extend(data.get(list_key) or [])
-        url = parse_next_link(headers.get("Link"))
+        url = next_page_url(url, headers.get("Link"))
     assert first is not None
     return first, items
 
