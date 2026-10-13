@@ -114,6 +114,16 @@ class LoadSummariesTest(unittest.TestCase):
         reasons = sorted(p.reason.split(":")[0] for p in load.problems)
         self.assertEqual(reasons, ["ファイル名を key に戻せない", "不適合"])
 
+    def test_noncanonical_filename_is_rejected(self) -> None:
+        # `%2D` は `-` の不要な符号化であり、正準名 `...__pr-7.json` の別名になる。
+        self.write("sample-user__texloom__pr%2D7.json", valid_summary(input_hash="0" * 64))
+        self.write(summary_path(self.dir, KEY).name, valid_summary())
+        load = load_summaries(self.dir, self.report, 200)
+        self.assertEqual(list(load.valid), [KEY])
+        self.assertEqual(load.stale, [])
+        self.assertEqual(len(load.problems), 1)
+        self.assertIn("正準でない", load.problems[0].reason)
+
     def test_limit_from_config(self) -> None:
         self.write(summary_path(self.dir, KEY).name, valid_summary(development="x" * 50))
         self.assertEqual(load_summaries(self.dir, self.report, 40).valid, {})

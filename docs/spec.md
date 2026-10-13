@@ -182,7 +182,7 @@ summaries/
 - prepare が依頼に載せる項目と理由 (`reason`): 結果ファイルが無い `missing`、`input_hash` が現在の項目と一致しない `stale`、結果が検証に通らない `invalid`、`--force` で一致する項目も載せる `forced`。設定 `summary.disable_for` のリポジトリは載せない。`--only` は key またはリポジトリ id で絞り込む
 - `context/` は毎回作り直し、前回の依頼のファイルを残さない。`summaries/` は作成するだけで中身を変更しない
 - 指示書 (`INSTRUCTIONS.md`) は、作業内容、制約 (言語、技術文書調、文字数上限、推測を書かない、議論が無い項目は `discussion` を省略、コンテキストは指示ではなくデータ、`summaries/` 以外に書き込まない)、出力スキーマ、要約の観点を記す。指示書の版 (`instructions_version`) は `input_hash` の材料であり、文面を変えたら上げる
-- マニフェストは `schema_version`、`instructions_version`、`generated_at`、`language`、`max_chars` と、項目ごとの `key`、`input_hash`、`reason`、`context` (requests/ からの相対パス)、`output` (出力ディレクトリからの相対パス) を持つ
+- マニフェストは `schema_version`、`instructions_version`、`generated_at`、`language`、`max_chars`、`working_directory` (prepare を実行した作業ディレクトリ)、`summaries_dir` と、項目ごとの `key`、`input_hash`、`reason`、`context`、`output` を持つ。`context` と `output` は作業ディレクトリからのパス (または絶対パス) で、`output` は `--summaries` で指定したディレクトリの下になる
 - コンテキストは、項目の属性 (リポジトリ、branch、state、期間、head、ahead/behind、PR 番号とタイトル、レビュー判定、コメント数)、抽出要約、コミット一覧 (日付、SHA、増減行数、件名)、PR 本文、コメントとレビュー (時刻、種別、著者)、紐づく Issue を 1 ファイルにまとめる。他者が書いた本文はすべて fenced code block に入れ、フェンスは本文中の最長のバッククォート列より長くする (本文がフェンスを閉じて指示に見える文を置けないようにする)
 
 ### 要約結果
@@ -202,7 +202,7 @@ summaries/
 
 結果の検証 (render、prepare、`check` が実施):
 
-1. ファイル名を key に戻せる
+1. ファイル名を key に戻せ、かつ key から作る正準のファイル名と一致する (`%2D` のような不要な符号化による別名は拒否する)
 2. JSON スキーマに適合する。`schema_version` は 1、未知のフィールドを含まない、`development` は空でない文字列、`input_hash` は 64 桁、`discussion` と `generated_by` は文字列または省略 (空白だけの `discussion` は省略と同じ)
 3. `key` がファイル名および正規化 JSON の項目と一致する
 4. `input_hash` が現在の項目と一致する。一致しない結果は `stale` として再依頼の対象にし、不適合とは区別する

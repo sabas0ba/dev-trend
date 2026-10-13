@@ -222,6 +222,10 @@ def run_collect(
     return EXIT_OK
 
 
+def _summaries_dir(args: argparse.Namespace) -> Path:
+    return Path(args.summaries) if args.summaries else Path(args.out) / SUMMARIES_DIR
+
+
 def _load_inputs(args: argparse.Namespace) -> tuple[Report, SummaryLoad, Config]:
     """正規化 JSON、要約結果、設定を読む。失敗は ModelError / ConfigError / FileNotFoundError。"""
     config = _load_config(args)
@@ -230,8 +234,7 @@ def _load_inputs(args: argparse.Namespace) -> tuple[Report, SummaryLoad, Config]
     if not data_path.is_file():
         raise FileNotFoundError(f"正規化 JSON がない: {data_path}")
     report = load_report(data_path)
-    summaries_dir = Path(args.summaries) if args.summaries else out_dir / SUMMARIES_DIR
-    load = load_summaries(summaries_dir, report, config.summary.max_chars)
+    load = load_summaries(_summaries_dir(args), report, config.summary.max_chars)
     return report, load, config
 
 
@@ -268,7 +271,13 @@ def run_prepare(args: argparse.Namespace, now: datetime | None = None) -> int:
     _report_problems(load)
 
     entries = select_entries(
-        report, load, only=args.only, force=args.force, disable_for=config.summary.disable_for
+        report,
+        load,
+        out_dir=Path(args.out),
+        summaries_dir=_summaries_dir(args),
+        only=args.only,
+        force=args.force,
+        disable_for=config.summary.disable_for,
     )
     if args.dry_run:
         for entry in entries:
@@ -276,7 +285,15 @@ def run_prepare(args: argparse.Namespace, now: datetime | None = None) -> int:
         _log(f"{len(entries)} 件を依頼する (dry-run、書き込みなし)")
         return EXIT_OK
 
-    bundle = build_bundle(report, entries, config.summary.language, config.summary.max_chars, generated_at=now)
+    bundle = build_bundle(
+        report,
+        entries,
+        config.summary.language,
+        config.summary.max_chars,
+        summaries_dir=_summaries_dir(args),
+        generated_at=now,
+        working_directory=os.getcwd(),
+    )
     requests_dir = write_bundle(bundle, Path(args.out))
     _log(f"requests -> {requests_dir} ({len(entries)} 件)")
     return EXIT_OK

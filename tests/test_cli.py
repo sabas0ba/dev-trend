@@ -283,6 +283,17 @@ class PrepareAndCheckTest(unittest.TestCase):
         code, out, err = self._run(["prepare", "--dry-run"])
         self.assertIn("invalid  sample-user/texloom/pr-7", out)
 
+    def test_prepare_honors_summaries_dir(self) -> None:
+        import json
+
+        cache = self.out / "cache"
+        code, out, err = self._run(["prepare", "--summaries", str(cache), "--only", "sample-user/texloom/pr-7"])
+        self.assertEqual(code, cli.EXIT_OK, err)
+        manifest = json.loads((self.out / "requests" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["items"][0]["output"], str(cache / "sample-user__texloom__pr-7.json"))
+        self.assertTrue((self.out / "requests" / "context" / "sample-user__texloom__pr-7.md").is_file())
+        self.assertTrue(cache.is_dir())
+
     def test_check_passes_when_all_files_are_valid(self) -> None:
         self._write_summary("sample-user/texloom/pr-7")
         code, out, err = self._run(["check"])

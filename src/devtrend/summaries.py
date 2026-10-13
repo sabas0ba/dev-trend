@@ -96,6 +96,11 @@ def load_summaries(directory: Path, report: Report, max_chars: int) -> SummaryLo
             except KeyError_ as error:
                 problems.append(SummaryProblem(path, None, f"ファイル名を key に戻せない: {error}"))
                 continue
+            # 正準でない名前 (`%2D` のような不要な符号化) は、同じ key の別名になり valid と stale が
+            # 同時に立ちうるため拒否する。正準名は key ごとに 1 つなので重複も起きない。
+            if path.stem != key_to_filename(key):
+                problems.append(SummaryProblem(path, key, f"ファイル名が正準でない (期待: {key_to_filename(key)}.json)"))
+                continue
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 summary = parse_summary(data, max_chars)
