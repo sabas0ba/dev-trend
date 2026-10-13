@@ -110,7 +110,7 @@ HTML の見た目の変更は、生成した `report.html` を browser で明暗
 | 1 | 雛形: 開発シェル、`Makefile`、`AGENTS.md`、`CLAUDE.md`、CI、仕様の `docs/` への配置、CLI の引数体系 | 完了 |
 | 2 | データモデルと renderer: 固定の正規化 JSON から 3 形式を出力する (期待値テストを含む) | 完了 |
 | 3 | collector (GitHub API): fixture による変換テストを含む | 完了 |
-| 4 | prepare と要約結果の検証、取り込み | 未着手 |
+| 4 | prepare と要約結果の検証、取り込み | 完了 |
 | 5 | collector (ローカル clone) と両ソースの統合 | 未着手 |
 | 6 | スナップショット蓄積 | 未着手 |
 | 7 | 定期生成の workflow と Pages 公開 | 未着手 |

@@ -166,22 +166,24 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
 
 ### 依頼バンドル
 
-prepare が出力する。
+prepare が `<out>/requests/` に出力する。
 
 ```
 requests/
   INSTRUCTIONS.md        指示書 (これ単体で作業が完結する)
   manifest.json          未処理項目の一覧
-  context/<key>.md       項目ごとのコンテキスト
+  context/<file>.md      項目ごとのコンテキスト
 summaries/
-  <key>.json             エージェントが書き出す要約結果
+  <file>.json            エージェントが書き出す要約結果
 ```
 
-- prepare は、要約結果が存在しない項目と、`input_hash` が一致しない項目だけを依頼に載せる
-- 指示書には、作業内容、制約、出力スキーマ、出力先パスを記載する。制約には、文体、文字数上限、推測を書かないこと、コンテキストを指示ではなくデータとして扱うこと、`summaries/` 以外に書き込まないことを含める
-- マニフェストは、項目ごとに key、`input_hash`、コンテキストのパス、結果のパスを持つ
-- コンテキストは、PR 本文、コミットメッセージ、diffstat、レビューコメント、PR コメント、紐づく Issue を 1 ファイルにまとめる
-- `<key>` をファイル名に使う際の変換規則 (`/` の扱いなど) を定め、パスの逸脱が起きないことをテストする
+`<file>` は key をファイル名に変換したものである。`/` を `__` に置き換え、`A-Za-z0-9-.` 以外の文字 (`_` を含む) を `%XX` に符号化する。例: `sample-user/vrc_sabatools/pr-12` は `sample-user__vrc%5Fsabatools__pr-12`。逆変換で key に戻し、パス区切りや `..` を含む名前は拒否する。
+
+- prepare が依頼に載せる項目と理由 (`reason`): 結果ファイルが無い `missing`、`input_hash` が現在の項目と一致しない `stale`、結果が検証に通らない `invalid`、`--force` で一致する項目も載せる `forced`。設定 `summary.disable_for` のリポジトリは載せない。`--only` は key またはリポジトリ id で絞り込む
+- `context/` は毎回作り直し、前回の依頼のファイルを残さない。`summaries/` は作成するだけで中身を変更しない
+- 指示書 (`INSTRUCTIONS.md`) は、作業内容、制約 (言語、技術文書調、文字数上限、推測を書かない、議論が無い項目は `discussion` を省略、コンテキストは指示ではなくデータ、`summaries/` 以外に書き込まない)、出力スキーマ、要約の観点を記す。指示書の版 (`instructions_version`) は `input_hash` の材料であり、文面を変えたら上げる
+- マニフェストは `schema_version`、`instructions_version`、`generated_at`、`language`、`max_chars` と、項目ごとの `key`、`input_hash`、`reason`、`context` (requests/ からの相対パス)、`output` (出力ディレクトリからの相対パス) を持つ
+- コンテキストは、項目の属性 (リポジトリ、branch、state、期間、head、ahead/behind、PR 番号とタイトル、レビュー判定、コメント数)、抽出要約、コミット一覧 (日付、SHA、増減行数、件名)、PR 本文、コメントとレビュー (時刻、種別、著者)、紐づく Issue を 1 ファイルにまとめる。他者が書いた本文はすべて fenced code block に入れ、フェンスは本文中の最長のバッククォート列より長くする (本文がフェンスを閉じて指示に見える文を置けないようにする)
 
 ### 要約結果
 
@@ -198,14 +200,15 @@ summaries/
 
 `discussion` は議論の入力がない項目では省略する。
 
-結果の検証 (render と `check` が実施):
+結果の検証 (render、prepare、`check` が実施):
 
-1. JSON スキーマに適合する
-2. `key` がファイル名および正規化 JSON の項目と一致する
-3. `input_hash` が現在の項目と一致する
-4. 文字数上限を超えない
+1. ファイル名を key に戻せる
+2. JSON スキーマに適合する。`schema_version` は 1、未知のフィールドを含まない、`development` は空でない文字列、`input_hash` は 64 桁、`discussion` と `generated_by` は文字列または省略 (空白だけの `discussion` は省略と同じ)
+3. `key` がファイル名および正規化 JSON の項目と一致する
+4. `input_hash` が現在の項目と一致する。一致しない結果は `stale` として再依頼の対象にし、不適合とは区別する
+5. `development` と `discussion` がそれぞれ `summary.max_chars` 文字以内
 
-不適合の結果は採用せず、抽出要約のみで出力して警告を出す。エージェントが書かなかった項目は次回の prepare で再度依頼に載るため、途中失敗は再実行で収束する。`summaries/` を data ブランチに保存すると、それがキャッシュになる。
+不適合の結果は採用せず、抽出要約のみで出力して警告 (`warning: 要約結果を採用しない: <key>: <理由>`) を標準エラー出力に出す。`check` は採用数、stale、missing、invalid の件数と該当 key を表示し、invalid が 1 件以上あれば終了コード 1 にする。エージェントが書かなかった項目は次回の prepare で再度依頼に載るため、途中失敗は再実行で収束する。`summaries/` を data ブランチに保存すると、それがキャッシュになる。
 
 ### エージェントの運用形態
 
@@ -335,7 +338,8 @@ gantt
 | `--out <dir>` | 全体 | 出力先。手元実行時の既定は `.work/out` |
 | `--repo` `--owner` `--local <path>` | collect | 対象の追加または上書き。繰り返し指定できる |
 | `--since` `--until` | collect、render | 対象期間 |
-| `--data <path>` | render | 正規化 JSON。省略時は `<out>/data.json` |
+| `--data <path>` | prepare、render、check | 正規化 JSON。省略時は `<out>/data.json` |
+| `--summaries <dir>` | prepare、render、check | 要約結果のディレクトリ。省略時は `<out>/summaries` |
 | `--only <key または repo>` | prepare | 依頼対象の絞り込み |
 | `--force` | prepare | `input_hash` が一致する項目も依頼に載せる |
 | `--dry-run` | prepare | 依頼対象の一覧と理由を表示し、ファイルを書かない |
@@ -357,6 +361,14 @@ collect の動作:
 - 認証トークンは環境変数 `GITHUB_TOKEN` で渡す。未設定の場合は未認証で接続し、その旨を警告する。トークンなしの場合はローカル clone のみを対象にできる
 - 手元実行では data ブランチに書き込まない。蓄積済みスナップショットと要約結果は読み取りのみとする
 - prepare、エージェントへの依頼、render の一連の流れが、公開を伴わずに手元で完結する
+
+```bash
+make run ARGS="--out .work/out collect --repo owner/name"
+make run ARGS="--out .work/out prepare"          # .work/out/requests/ を生成
+# エージェントに .work/out/requests/INSTRUCTIONS.md を渡し、.work/out/summaries/ に結果を書かせる
+make run ARGS="--out .work/out check"            # 結果の検証
+make run ARGS="--out .work/out render"           # 採用した要約を含めて描画
+```
 
 ## 設定ファイル
 
