@@ -7,7 +7,15 @@ import unittest
 import urllib.request
 from datetime import date, datetime, timezone
 
-from devtrend.github.client import GitHubClient, GitHubError, RateLimitError, Response, parse_next_link
+from devtrend.github.client import (
+    GitHubClient,
+    GitHubError,
+    RateLimitError,
+    Response,
+    TransportError,
+    parse_next_link,
+    urllib_transport,
+)
 from devtrend.github.collector import (
     CollectError,
     CollectOptions,
@@ -88,6 +96,14 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(raised.exception.status, 401)
         self.assertIn("Bad credentials", str(raised.exception))
         self.assertEqual(len(transport.requests), 1)
+
+    def test_transport_error_hides_request_headers(self) -> None:
+        request = urllib.request.Request("http://127.0.0.1:9/unreachable")
+        request.add_header("Authorization", "Bearer secret-token")
+        with self.assertRaises(TransportError) as raised:
+            urllib_transport(request)
+        self.assertNotIn("secret-token", str(raised.exception))
+        self.assertIn("/unreachable", str(raised.exception))
 
     def test_get_optional_returns_none_on_404(self) -> None:
         transport = RecordedTransport({"https://api.github.com/x": {"status": 404, "body": {"message": "Not Found"}}})

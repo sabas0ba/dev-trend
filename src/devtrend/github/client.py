@@ -41,6 +41,13 @@ class GitHubError(RuntimeError):
         self.path = path
 
 
+class TransportError(GitHubError):
+    """接続や名前解決の失敗など、HTTP 応答に至らなかった通信エラー。"""
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__(0, path, f"通信に失敗: {reason}")
+
+
 class RateLimitError(GitHubError):
     def __init__(self, path: str, reset_at: int | None) -> None:
         when = "" if reset_at is None else f" (reset at epoch {reset_at})"
@@ -54,6 +61,10 @@ def urllib_transport(request: urllib.request.Request) -> Response:
             return Response(raw.status, dict(raw.headers.items()), raw.read())
     except urllib.error.HTTPError as error:
         return Response(error.code, dict(error.headers.items()), error.read())
+    except (urllib.error.URLError, OSError) as error:
+        # 要求ヘッダ (トークンを含む) を例外に載せず、理由だけを伝える。
+        reason = getattr(error, "reason", None) or error
+        raise TransportError(urllib.parse.urlsplit(request.full_url).path, str(reason)) from None
 
 
 def parse_next_link(link_header: str | None) -> str | None:
