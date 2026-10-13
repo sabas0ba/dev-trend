@@ -8,15 +8,26 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Callable, Sequence
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Final
 
 from devtrend import __version__
-from devtrend.model import ModelError, load_report
+from devtrend.config import Config, ConfigError, load_config
+from devtrend.github.client import GitHubClient, GitHubError
+from devtrend.github.collector import CollectError, CollectOptions, collect_repo, list_owner_repos
+from devtrend.model import DateRange, ModelError, Report, dump_report, load_report
 from devtrend.render import OUTPUT_FILES, render_all
 from devtrend.select import narrow_range, parse_day
+from devtrend.timeline import week_start
+
+# 認証トークンを受け取る環境変数。値はログと生成物に出力しない。
+TOKEN_ENV: Final = "GITHUB_TOKEN"
+
+DATA_FILE: Final = "data.json"
 
 # 既定の設定ファイル名。--config を省略したときにリポジトリ直下から読む。
 DEFAULT_CONFIG: Final = "dev-trend.toml"
@@ -97,7 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument(
         "--data",
         metavar="PATH",
-        help="正規化 JSON (既定: <out>/data.json)",
+        help=f"正規化 JSON (既定: <out>/{DATA_FILE})",
     )
     _add_range_arguments(render)
     render.add_argument(
@@ -119,9 +130,95 @@ def _error(message: str) -> int:
     return EXIT_ERROR
 
 
+def _log(message: str) -> None:
+    print(f"devtrend: {message}", file=sys.stderr)
+
+
+def _load_config(args: argparse.Namespace) -> Config:
+    path = Path(args.config)
+    # 既定名のファイルが無いのは正常 (既定値で動く)。明示されたパスが無いのは誤り。
+    if args.config != DEFAULT_CONFIG and not path.is_file():
+        raise ConfigError(f"設定ファイルがない: {path}")
+    return load_config(path)
+
+
+def default_range(weeks: int, today: date) -> DateRange:
+    """直近 `weeks` 週。今日を含む週の月曜日から数えて週数分さかのぼる。"""
+    start = week_start(today) - timedelta(days=7 * (weeks - 1))
+    return DateRange(start, today)
+
+
+def _range_from_args(args: argparse.Namespace, config: Config, today: date) -> DateRange:
+    if args.since is None and args.until is None:
+        return default_range(config.range.weeks, today)
+    base = default_range(config.range.weeks, today)
+    start = base.start if args.since is None else parse_day(args.since)
+    end = today if args.until is None else parse_day(args.until)
+    if end < start:
+        raise ValueError(f"期間が空: {start} .. {end}")
+    return DateRange(start, end)
+
+
+def resolve_targets(client: GitHubClient, config: Config, args: argparse.Namespace) -> list[str]:
+    """設定と引数から対象リポジトリの一覧を作る。順序を保ち、重複と除外対象を除く。"""
+    repos: list[str] = []
+
+    def add(repo_id: str) -> None:
+        if repo_id not in repos and repo_id not in config.targets.exclude:
+            repos.append(repo_id)
+
+    for owner in list(config.targets.owners) + list(args.owner):
+        for repo_id in list_owner_repos(client, owner):
+            add(repo_id)
+    for repo_id in list(config.targets.repos) + list(args.repo):
+        if repo_id.count("/") != 1 or not all(repo_id.split("/")):
+            raise CollectError(f"リポジトリは owner/name 形式で指定する: {repo_id!r}")
+        add(repo_id)
+    return repos
+
+
+def run_collect(
+    args: argparse.Namespace,
+    client_factory: Callable[[str | None], GitHubClient] = GitHubClient,
+    today: date | None = None,
+    now: datetime | None = None,
+) -> int:
+    try:
+        config = _load_config(args)
+        if args.local or config.targets.local:
+            return _error("ローカル clone の収集は未実装 (実装段階 5)")
+        today = today or datetime.now(timezone.utc).date()
+        bounds = _range_from_args(args, config, today)
+        token = os.environ.get(TOKEN_ENV) or None
+        client = client_factory(token)
+        if not client.authenticated:
+            _log(f"{TOKEN_ENV} が未設定のため、未認証の低い rate limit で GitHub API に接続する")
+        targets = resolve_targets(client, config, args)
+        if not targets:
+            return _error("対象リポジトリがない (--repo / --owner または設定ファイルで指定する)")
+
+        options = CollectOptions(range=bounds, language=config.summary.language)
+        repos = []
+        for repo_id in targets:
+            before = client.request_count
+            repo = collect_repo(client, repo_id, options)
+            repos.append(repo)
+            _log(f"collect {repo_id}: {len(repo.items)} items, {client.request_count - before} requests")
+    except (ConfigError, CollectError, GitHubError, ValueError) as error:
+        return _error(str(error))
+
+    report = Report(generated_at=now or datetime.now(timezone.utc), range=bounds, repos=tuple(repos))
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / DATA_FILE
+    path.write_text(dump_report(report), encoding="utf-8")
+    _log(f"data -> {path} ({bounds.start} .. {bounds.end}, {client.request_count} requests)")
+    return EXIT_OK
+
+
 def run_render(args: argparse.Namespace) -> int:
     out_dir = Path(args.out)
-    data_path = Path(args.data) if args.data else out_dir / "data.json"
+    data_path = Path(args.data) if args.data else out_dir / DATA_FILE
     if not data_path.is_file():
         return _error(f"正規化 JSON がない: {data_path}")
     try:
@@ -149,7 +246,7 @@ def _not_implemented(args: argparse.Namespace) -> int:
 
 
 COMMANDS: Final[dict[str, Callable[[argparse.Namespace], int]]] = {
-    "collect": _not_implemented,
+    "collect": run_collect,
     "prepare": _not_implemented,
     "render": run_render,
     "check": _not_implemented,

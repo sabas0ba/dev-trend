@@ -64,3 +64,30 @@ def sample_summaries() -> dict[str, Summary]:
             discussion="境界の補間方式が未決。",
         ),
     }
+
+
+class RecordedTransport:
+    """記録済みの応答で GitHub API を模す。未知の URL は失敗させ、取得した URL を記録する。"""
+
+    def __init__(self, recording: dict[str, Any]) -> None:
+        self.recording = recording
+        self.requests: list[Any] = []
+
+    @staticmethod
+    def from_fixture(name: str) -> "RecordedTransport":
+        return RecordedTransport(json.loads((FIXTURES_DIR / "github" / name).read_text(encoding="utf-8")))
+
+    def __call__(self, request: Any) -> Any:
+        from devtrend.github.client import Response
+
+        self.requests.append(request)
+        url = request.full_url
+        if url not in self.recording:
+            raise AssertionError(f"記録にない要求: {url}")
+        entry = self.recording[url]
+        body = entry.get("body", {})
+        raw = body.encode("utf-8") if isinstance(body, str) else json.dumps(body).encode("utf-8")
+        return Response(entry.get("status", 200), entry.get("headers", {}), raw)
+
+    def urls(self) -> list[str]:
+        return [r.full_url for r in self.requests]

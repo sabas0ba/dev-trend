@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-10-05T00:00:00Z",
+  "range": {
+    "start": "2026-08-31",
+    "end": "2026-10-05"
+  },
+  "repos": [
+    {
+      "id": "sample-user/texloom",
+      "default_branch": "main",
+      "weekly_commits": [
+        {
+          "week": "2026-08-31",
+          "count": 2
+        },
+        {
+          "week": "2026-09-07",
+          "count": 1
+        },
+        {
+          "week": "2026-09-28",
+          "count": 1
+        }
+      ],
+      "items": [
+        {
+          "key": "sample-user/texloom/pr-4",
+          "branch": "feat/noise-fbm",
+          "sources": [
+            "github"
+          ],
+          "state": "merged",
+          "start": "2026-08-31",
+          "end": "2026-09-10",
+          "head_sha": "0000000000000000000000000000000000000402",
+          "commits": [
+            {
+              "sha": "0000000000000000000000000000000000000401",
+              "date": "2026-08-31",
+              "subject": "feat: fbm noise node",
+              "additions": 180,
+              "deletions": 2,
+              "pushed": true
+            },
+            {
+              "sha": "0000000000000000000000000000000000000402",
+              "date": "2026-09-04",
+              "subject": "feat: octave controls",
+              "additions": 64,
+              "deletions": 8,
+              "pushed": true
+            }
+          ],
+          "ahead": null,
+          "behind": null,
+          "pr": {
+            "number": 4,
+            "title": "FBM noise node",
+            "created_at": "2026-09-01T10:00:00Z",
+            "merged_at": "2026-09-10T02:00:00Z",
+            "closed_at": "2026-09-10T02:00:00Z",
+            "review_decision": "APPROVED",
+            "comment_count": 1,
+            "closing_issues": [],
+            "updated_at": "2026-09-10T02:00:00Z"
+          },
+          "extract": {
+            "commit_types": {
+              "feat": 2
+            },
+            "top_paths": [
+              "src/noise",
+              "."
+            ]
+          },
+          "input_hash": "c26b6efc2ef36b4e4e9abd014a244ba2740e07dcf3fbce1607552ac75d723e04",
+          "discussion": {
+            "body": "Fixes #3",
+            "comments": [
+              {
+                "kind": "issue",
+                "author": "bob",
+                "created_at": "2026-09-05T10:00:00Z",
+                "body": "Nice."
+              },
+              {
+                "kind": "review_summary",
+                "author": "bob",
+                "created_at": "2026-09-09T10:00:00Z",
+                "body": "LGTM",
+                "state": "APPROVED"
+              }
+            ],
+            "issues": []
+          }
+        },
+        {
+          "key": "sample-user/texloom/branch-exp-2Fgpu--skin",
+          "branch": "exp/gpu-skin",
+          "sources": [
+            "github"
+          ],
+          "state": "branch",
+          "start": "2026-09-15",
+          "end": "2026-09-20",
+          "head_sha": "0000000000000000000000000000000000002002",
+          "commits": [
+            {
+              "sha": "0000000000000000000000000000000000002001",
+              "date": "2026-09-15",
+              "subject": "wip gpu skinning",
+              "additions": 300,
+              "deletions": 0,
+              "pushed": true
+            },
+            {
+              "sha": "0000000000000000000000000000000000002002",
+              "date": "2026-09-20",
+              "subject": "wip compute shader",
+              "additions": 150,
+              "deletions": 20,
+              "pushed": true
+            }
+          ],
+          "ahead": 2,
+          "behind": 5,
+          "pr": null,
+          "extract": {
+            "commit_types": {
+              "other": 2
+            },
+            "top_paths": [
+              "Runtime/Skinning"
+            ]
+          },
+          "input_hash": "ef9ec0105f0593b3a1da9f974f06272139d70621cb3b3eb10c0d55165a1ce05a"
+        },
+        {
+          "key": "sample-user/texloom/pr-7",
+          "branch": "feat/tiling",
+          "sources": [
+            "github"
+          ],
+          "state": "open",
+          "start": "2026-09-24",
+          "end": "2026-09-30",
+          "head_sha": "0000000000000000000000000000000000000703",
+          "commits": [
+            {
+              "sha": "0000000000000000000000000000000000000701",
+              "date": "2026-09-24",
+              "subject": "feat: tileable noise output",
+              "additions": 120,
+              "deletions": 8,
+              "pushed": true
+            },
+            {
+              "sha": "0000000000000000000000000000000000000702",
+              "date": "2026-09-27",
+              "subject": "feat(tiling): seam blending",
+              "additions": 66,
+              "deletions": 4,
+              "pushed": true
+            },
+            {
+              "sha": "0000000000000000000000000000000000000703",
+              "date": "2026-09-30",
+              "subject": "fix: boundary interpolation",
+              "additions": 18,
+              "deletions": 11,
+              "pushed": true
+            }
+          ],
+          "ahead": 3,
+          "behind": 1,
+          "pr": {
+            "number": 7,
+            "title": "Tileable noise",
+            "created_at": "2026-09-25T07:00:00Z",
+            "merged_at": null,
+            "closed_at": null,
+            "review_decision": "CHANGES_REQUESTED",
+            "comment_count": 3,
+            "closing_issues": [
+              12
+            ],
+            "updated_at": "2026-10-04T10:00:00Z"
+          },
+          "extract": {
+            "commit_types": {
+              "feat": 2,
+              "fix": 1
+            },
+            "top_paths": [
+              "src/tiling",
+              "tests"
+            ]
+          },
+          "input_hash": "a73875ea83656df5cd33f9aa15a7cd6c9f80b66d0da3b445f5a6de471ab0b02b",
+          "discussion": {
+            "body": "Adds tileable output.\n\nCloses #12",
+            "comments": [
+              {
+                "kind": "issue",
+                "author": "bob",
+                "created_at": "2026-10-01T10:00:00Z",
+                "body": "Should seams blend linearly?"
+              },
+              {
+                "kind": "issue",
+                "author": "alice",
+                "created_at": "2026-10-02T10:00:00Z",
+                "body": "Undecided; see #12."
+              },
+              {
+                "kind": "review",
+                "author": "bob",
+                "created_at": "2026-10-03T10:00:00Z",
+                "body": "This loop can overflow at the edge."
+              },
+              {
+                "kind": "review_summary",
+                "author": "carol",
+                "created_at": "2026-10-03T11:00:00Z",
+                "body": "Looks fine so far.",
+                "state": "COMMENTED"
+              }
+            ],
+            "issues": [
+              {
+                "number": 12,
+                "title": "Seams visible on tiled output",
+                "body": "Repro: tile 2x2 and look at the border."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

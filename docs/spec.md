@@ -23,7 +23,33 @@
 
 collector はデータソースごとの実装を持ち、共通の正規化 JSON を出力する。prepare と render はデータソースを区別しない。
 
-GitHub API は REST を基本とする。PR ごとのレビューとコメントの取得量が増える段階で GraphQL への切り替え可否を再評価し、対象リポジトリ数に対するレート制限の見積もりを本ページに記す。
+### GitHub API の取得方式
+
+REST API (`api.github.com`、API version 2022-11-28) を標準ライブラリの urllib で呼ぶ。認証は環境変数 `GITHUB_TOKEN` の Bearer token。5xx は指数バックオフで 3 回まで再試行し、rate limit の枯渇 (`X-RateLimit-Remaining: 0`) は reset 時刻を添えて失敗にする。
+
+| 対象 | endpoint | 備考 |
+|---|---|---|
+| リポジトリ | `GET /repos/{o}/{r}` | default branch。private は初期範囲の対象外として失敗にする。コミットの無い空のリポジトリ (commits が 409) は項目の無い Repo にする |
+| owner 指定 | `GET /users/{owner}/repos?type=owner` | public のみ。archive 済みと fork は除く |
+| 週次コミット数 | `GET /repos/{o}/{r}/commits?sha=<default>&since&until` | default branch のコミットを author date の週 (月曜始まり) で数える |
+| PR 一覧 | `GET /repos/{o}/{r}/pulls?state=all&sort=updated&direction=desc` | `updated_at` が期間の開始より前になった時点で打ち切る |
+| PR のコミット | `GET /repos/{o}/{r}/pulls/{n}/commits` | squash merge 後も PR 側のコミットを使う |
+| コミット詳細 | `GET /repos/{o}/{r}/commits/{sha}` | 増減行数と変更ファイル (抽出要約の `top_paths` に使う)。300 ファイルを超える場合は `files` の page を最後まで辿る。同じ SHA は 1 回だけ取得する |
+| open PR の ahead/behind | `GET /repos/{o}/{r}/compare/{base}...{head_sha}` | merged / closed では取得しない (`null`) |
+| 議論 | `GET /repos/{o}/{r}/issues/{n}/comments`、`GET /repos/{o}/{r}/pulls/{n}/comments`、`GET /repos/{o}/{r}/pulls/{n}/reviews` | 本文は `discussion` に保存する |
+| 紐づく Issue | `GET /repos/{o}/{r}/issues/{number}` | PR 本文の closing keyword (`closes #12` 等) から番号を読む。PR を指す番号は除く |
+| branch 一覧 | `GET /repos/{o}/{r}/branches` | default branch と、取得した PR の head ref と同名の branch は除く |
+| branch のコミット | `GET /repos/{o}/{r}/compare/{default}...{branch}` | merge-base 以降のコミットと ahead/behind。250 コミットを超える場合は `commits` の page を最後まで辿る。branch 名は `/` を除いて percent-encode する |
+
+REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接取得できないため、次の近似を使う。
+
+- `review_decision`: レビュアーごとの最後の APPROVED / CHANGES_REQUESTED から決める。CHANGES_REQUESTED が 1 人でもあればそれ、なければ APPROVED があればそれ、どちらもなければ `null`
+- `closing_issues`: PR 本文の closing keyword に続く `#番号` のうち Issue を指すもの
+- `comment_count`: PR 本体のコメント数と行コメント数の和。レビュー本文は数えない
+
+項目の期間は次で決める。PR は、PR 内コミットの最古の日と PR 作成日の早い方を開始、merged / closed はその日時の日、open は最新のコミット日 (作成日より前なら作成日) を終了とする。PR のない branch は merge-base 以降の最初と最後のコミット日とする。期間が対象期間に重ならない項目は取得を打ち切り、コミット詳細を取得しない。
+
+要求数の目安は、リポジトリあたり 2 + (default branch のコミット数 / 100) に、PR あたり 4〜5 + コミット数、PR のない branch あたり 1 + コミット数を加えたものである。認証時の上限は 5,000 要求/時、未認証では 60 要求/時であり、未認証での利用は小さなリポジトリに限られる。GraphQL への切り替えは、この要求数が運用上の制約になった時点で再評価する。
 
 ### branch の期間
 
@@ -49,6 +75,8 @@ GitHub API は REST を基本とする。PR ごとのレビューとコメント
 ## 正規化 JSON
 
 基本単位は、スイムレーンの 1 行に対応する「項目」(branch または PR) である。PR と議論に関するフィールドは任意とし、取得元を項目ごとに記録する。
+
+項目の `key` は `owner/name/pr-<番号>` または `owner/name/branch-<符号化した名前>` とする。branch の名前は `-` を escape 文字として符号化する。`-` 自体は `--`、`A-Za-z0-9._` 以外の文字は UTF-8 の各バイトを `-XX` (16 進 2 桁) にする。例: `feat/x` は `branch-feat-2Fx`、`feat-x` は `branch-feat--x`。単射であるため、別名の branch が同じ key になることはない。key は `A-Za-z0-9._/-` のみで構成し、空または `.`、`..` の要素を含まない (ファイル名と HTML の id に変換するため)。
 
 ```json
 {
@@ -79,13 +107,23 @@ GitHub API は REST を基本とする。PR ごとのレビューとコメント
             "number": 7, "title": "...", "created_at": "...",
             "merged_at": null, "closed_at": null,
             "review_decision": null, "comment_count": 5,
-            "closing_issues": [12]
+            "closing_issues": [12],
+            "updated_at": "2026-10-04T10:00:00Z"
           },
           "extract": {
             "commit_types": {"feat": 4, "fix": 1},
             "top_paths": ["src/tiling", "tests"]
           },
-          "input_hash": "<sha256>"
+          "input_hash": "<sha256>",
+          "discussion": {
+            "body": "<PR 本文>",
+            "comments": [
+              {"kind": "issue", "author": "bob", "created_at": "...", "body": "..."},
+              {"kind": "review", "author": "bob", "created_at": "...", "body": "..."},
+              {"kind": "review_summary", "author": "carol", "created_at": "...", "body": "...", "state": "COMMENTED"}
+            ],
+            "issues": [{"number": 12, "title": "...", "body": "..."}]
+          }
         }
       ]
     }
@@ -103,11 +141,17 @@ GitHub API は REST を基本とする。PR ごとのレビューとコメント
 | branch | PR のない branch (GitHub 上に存在) |
 | local | ローカルにのみ存在する branch |
 
-`input_hash` は要約の再生成要否を決めるキーであり、次の値を正準化した JSON の SHA-256 とする。
+`discussion` は prepare がコンテキストに載せる議論の本文であり、render は参照しない。PR のない項目では省略する。`comments` の `kind` は issue (PR 本体のコメント)、review (行コメント)、review_summary (レビュー本文。`state` を持つ) の 3 種で、時刻順に並ぶ。
 
-- head SHA
-- PR 本文と、コメント類の最終更新時刻
-- 指示書のバージョンと要約の言語設定
+`extract` の `commit_types` は Conventional Commits の type (`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`) 別の件数で、それ以外は `other` に数える。`top_paths` は変更行数の多いディレクトリ (深さ 2 まで。直下のファイルは `.`) の上位 3 件である。
+
+`input_hash` は要約の再生成要否を決めるキーであり、次のオブジェクトを `sort_keys` で正準化した JSON (区切りに空白を含まない) の SHA-256 (16 進) とする。
+
+- `head_sha`: head SHA
+- `body`: PR 本文 (PR のない項目は空文字列)
+- `updated_at`: PR の最終更新時刻 (ISO 8601、UTC)。PR のない項目は `null`
+- `language`: 要約の言語設定
+- `instructions_version`: 指示書の版 (整数)
 
 ## 要約
 
@@ -301,15 +345,22 @@ gantt
 
 render の出力ファイル名は形式ごとに固定とし、`<out>/report.html`、`<out>/report.txt`、`<out>/report.md` とする。`--since` / `--until` は正規化 JSON の期間を狭める方向にだけ働き、期間に重ならない項目と週を除く。
 
+collect の動作:
+
+- 対象は、設定の `owners` と `--owner` の public リポジトリ一覧、設定の `repos` と `--repo` をこの順に合わせ、`exclude` を除いたものとする
+- 期間は `--since` / `--until` で指定する。省略時は今日 (UTC) を含む週の月曜日から `range.weeks` 週さかのぼった月曜日を開始、今日を終了とする
+- 出力は `<out>/data.json`。進行状況 (リポジトリごとの項目数と要求数) を標準エラー出力に書く
+- `--local` と設定の `local` は実装段階 5 で対応する
+
 ローカル実行:
 
-- 認証トークンは環境変数 `GITHUB_TOKEN` で渡す。トークンなしの場合はローカル clone のみを対象にできる
+- 認証トークンは環境変数 `GITHUB_TOKEN` で渡す。未設定の場合は未認証で接続し、その旨を警告する。トークンなしの場合はローカル clone のみを対象にできる
 - 手元実行では data ブランチに書き込まない。蓄積済みスナップショットと要約結果は読み取りのみとする
 - prepare、エージェントへの依頼、render の一連の流れが、公開を伴わずに手元で完結する
 
 ## 設定ファイル
 
-TOML。既定のファイル名は `dev-trend.toml`。
+TOML。既定のファイル名は `dev-trend.toml` で、`--config` を省略したときに無ければ既定値で動く。`--config` で指定したファイルが無い場合、未知のキー、型の不一致は誤りとして失敗にする。
 
 ```toml
 [targets]
@@ -363,7 +414,7 @@ Pages の公開は `docs/` を Source とする。本リポジトリは private 
 
 - private リポジトリ対応 (fine-grained PAT、公開範囲、repo 単位の要約無効化) の時期
 - 長期 branch の区間別要約の要否
-- GraphQL への切り替えとレート制限の見積もり (collector の実装時に再評価)
+- GraphQL への切り替え。REST の近似 (`review_decision`、`closing_issues`) と要求数が運用上の制約になった時点で再評価する
 
 ---
 

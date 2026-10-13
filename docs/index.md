@@ -26,4 +26,4 @@ collect ──> data.json ──> prepare ──> 依頼バンドル ──> [�
 
 ## 状態
 
-実装段階 2 (データモデルと renderer) まで完了。`render` は正規化 JSON から 3 形式を出力できるが、`collect` と `prepare` は未実装であり、要約結果の取り込みは段階 4 で追加する。段階の定義は [開発](development.md#実装の進め方) を参照する。
+実装段階 3 (GitHub API collector) まで完了。`collect` は GitHub API から正規化 JSON を生成し、`render` はそれを 3 形式で出力できる。`prepare` と要約結果の取り込みは段階 4、ローカル clone は段階 5 で追加する。段階の定義は [開発](development.md#実装の進め方) を参照する。
