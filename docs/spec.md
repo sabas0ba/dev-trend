@@ -83,11 +83,15 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
 
 ### スナップショット蓄積
 
-設定で有効化する。
+設定 `snapshot.enabled` または `collect --snapshots <dir>` で有効化する。
 
 - 無効時: 実行のたびに API から復元できる範囲で図を作る。状態を持たない
-- 有効時: 実行ごとの正規化 JSON を data ブランチに保存し、collect が過去分を読み込んで統合する。ahead/behind の推移と PR なし branch の履歴が加わる
-- 保持: 週次 1 件、52 週。超過分は collect 時に削除する
+- 有効時: GitHub 側の収集結果 (ローカル clone の統合前。未 push の内容を含まない) を正規化 JSON としてスナップショットのディレクトリに保存し、過去分を読み込んで統合する
+- 保存先: `<dir>/<その週の月曜日>.json`。同じ週の再実行は上書きし、週 1 件を保つ。既定のディレクトリは `<out>/snapshots`、GitHub Actions では data ブランチの checkout を指す
+- 保持: `snapshot.keep_weeks` 週 (既定 52)。それより古いファイルは保存時に削除する
+- 読み取り専用: `--snapshots-read-only` は保存と削除を行わず読み込みだけ行う。手元で data ブランチの checkout を参照するときに使う。壊れたファイルは警告して読み飛ばす
+- 統合で加わるもの: (1) 現在の結果に無い項目 (PR を経ずに消えた branch など) を最新のスナップショットの内容で補う。期間が対象期間に重なるものだけ残し、状態と `sources` は記録時のまま (2) `ahead` / `behind` の推移 `history` (各スナップショットの週と現在の値、古い順) (3) 週次コミット数のうち現在の結果に無い週
+- 対象から外れたリポジトリ (スナップショットにしか無いもの) は加えない
 
 ## 正規化 JSON
 
@@ -132,6 +136,7 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
             "top_paths": ["src/tiling", "tests"]
           },
           "input_hash": "<sha256>",
+          "history": [{"date": "2026-09-28", "ahead": 3, "behind": 1}, {"date": "2026-10-05", "ahead": 5, "behind": 2}],
           "discussion": {
             "body": "<PR 本文>",
             "comments": [
@@ -158,7 +163,7 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
 | branch | PR のない branch (GitHub 上に存在) |
 | local | ローカルにのみ存在する branch |
 
-`discussion` は prepare がコンテキストに載せる議論の本文であり、render は参照しない。PR のない項目では省略する。`comments` の `kind` は issue (PR 本体のコメント)、review (行コメント)、review_summary (レビュー本文。`state` を持つ) の 3 種で、時刻順に並ぶ。
+`history` はスナップショット蓄積が有効なときだけ入る ahead / behind の推移 (古い順) で、HTML の詳細に表として出す。`discussion` は prepare がコンテキストに載せる議論の本文であり、render は参照しない。PR のない項目では省略する。`comments` の `kind` は issue (PR 本体のコメント)、review (行コメント)、review_summary (レビュー本文。`state` を持つ) の 3 種で、時刻順に並ぶ。
 
 `extract` の `commit_types` は Conventional Commits の type (`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`) 別の件数で、それ以外は `other` に数える。`top_paths` は変更行数の多いディレクトリ (深さ 2 まで。直下のファイルは `.`) の上位 3 件である。
 
@@ -355,6 +360,8 @@ gantt
 | `--out <dir>` | 全体 | 出力先。手元実行時の既定は `.work/out` |
 | `--repo` `--owner` `--local <path>` | collect | 対象の追加。繰り返し指定できる。`--local` は clone 内の任意のディレクトリでよい |
 | `--since` `--until` | collect、render | 対象期間 |
+| `--snapshots <dir>` | collect | スナップショットのディレクトリ。指定すると蓄積を有効にする。省略時は `<out>/snapshots` |
+| `--snapshots-read-only` | collect | スナップショットを読むだけで書かない |
 | `--data <path>` | prepare、render、check | 正規化 JSON。省略時は `<out>/data.json` |
 | `--summaries <dir>` | prepare、render、check | 要約結果のディレクトリ。省略時は `<out>/summaries` |
 | `--only <key または repo>` | prepare | 依頼対象の絞り込み |
