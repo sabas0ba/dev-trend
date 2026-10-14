@@ -63,7 +63,7 @@ nix flake check        # make check をサンドボックス内で再実行す�
 `unittest` による単体テストを `tests/` に置き、`make check` で実行する。ネットワークに接続するテストを書かない。
 
 - 正規化: 記録済みの API 応答を fixture とし、collector の変換を検証する。記録は `tests/fixtures/github/*.json` に、要求 URL をキー、`status` / `headers` / `body` を値とする形で置く。未記録の URL への要求はテストを失敗させる
-- ローカルソース: テスト内で一時的な git リポジトリを構築し、branch の期間と未 push 判定を検証する
+- ローカルソース: テスト内で一時的な git リポジトリを構築し (`tests/gitfixture.py`)、branch の期間と未 push 判定を検証する。テストは `git` コマンドを必要とし、`nix flake check` の derivation にも含めている
 - 統合: 両ソースの突き合わせ (一致、ローカル先行、ローカルのみ) をケース別に検証する
 - 入力ハッシュ: 同一入力で値が変わらないこと、対象フィールドの変更で値が変わることを検証する
 - 要約結果の検証: スキーマ不適合、ハッシュ不一致、上限超過がそれぞれ不採用になることを検証する
@@ -111,7 +111,7 @@ HTML の見た目の変更は、生成した `report.html` を browser で明暗
 | 2 | データモデルと renderer: 固定の正規化 JSON から 3 形式を出力する (期待値テストを含む) | 完了 |
 | 3 | collector (GitHub API): fixture による変換テストを含む | 完了 |
 | 4 | prepare と要約結果の検証、取り込み | 完了 |
-| 5 | collector (ローカル clone) と両ソースの統合 | 未着手 |
+| 5 | collector (ローカル clone) と両ソースの統合 | 完了 |
 | 6 | スナップショット蓄積 | 未着手 |
 | 7 | 定期生成の workflow と Pages 公開 | 未着手 |
 

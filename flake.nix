@@ -78,9 +78,11 @@
           tests =
             pkgs.runCommand "dev-trend-check"
               {
+                # テストはローカル clone の collector のために一時的な git リポジトリを作る。
                 nativeBuildInputs = [
                   (pythonFor pkgs)
                   pkgs.gnumake
+                  pkgs.git
                 ];
               }
               ''

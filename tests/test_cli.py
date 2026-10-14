@@ -197,12 +197,44 @@ class CollectCommandTest(unittest.TestCase):
     def test_no_targets_is_error(self) -> None:
         code, log, _ = self._run(["collect"])
         self.assertEqual(code, cli.EXIT_ERROR)
-        self.assertIn("対象リポジトリがない", log)
+        self.assertIn("対象がない", log)
 
-    def test_local_is_not_implemented_yet(self) -> None:
-        code, log, _ = self._run(["collect", "--local", "/x"])
+    def test_local_only_collection(self) -> None:
+        import json
+
+        from tests.gitfixture import build_clone
+
+        clone = build_clone(self.out / "clone", remote_url=None)
+        code, log, transport = self._run(["collect", "--local", str(clone), "--since", "2026-08-31"])
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertEqual(transport.requests, [])
+        data = json.loads((self.out / "data.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["id"] for r in data["repos"]], ["local/clone"])
+        self.assertTrue(all(i["state"] == "local" for i in data["repos"][0]["items"]))
+
+    def test_github_and_local_are_merged(self) -> None:
+        import json
+
+        from tests.gitfixture import build_clone
+
+        clone = build_clone(self.out / "clone", remote_url="https://github.com/sample-user/texloom.git")
+        code, log, _ = self._run(
+            ["collect", "--repo", "sample-user/texloom", "--local", str(clone), "--since", "2026-08-31"]
+        )
+        self.assertEqual(code, cli.EXIT_OK, log)
+        data = json.loads((self.out / "data.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["id"] for r in data["repos"]], ["sample-user/texloom"])
+        by_key = {i["key"]: i for i in data["repos"][0]["items"]}
+        # 記録済み応答の PR 7 とローカルの feat/tiling はコミットを共有しないため、別項目として残る。
+        self.assertEqual(by_key["sample-user/texloom/pr-7"]["sources"], ["github"])
+        self.assertEqual(by_key["sample-user/texloom/branch-feat-2Ftiling"]["state"], "local")
+        self.assertEqual(by_key["sample-user/texloom/branch-exp-2Flocal--only"]["state"], "local")
+        self.assertEqual(data["repos"][0]["weekly_commits"][0], {"week": "2026-08-31", "count": 2})
+
+    def test_nonexistent_local_path_is_error(self) -> None:
+        code, log, _ = self._run(["collect", "--local", str(self.out / "nope")])
         self.assertEqual(code, cli.EXIT_ERROR)
-        self.assertIn("段階 5", log)
+        self.assertIn("nope", log)
 
     def test_missing_explicit_config_is_error(self) -> None:
         code, log, _ = self._run(["--config", str(self.out / "nope.toml"), "collect", "--repo", "a/b"])
