@@ -51,6 +51,23 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
 
 要求数の目安は、リポジトリあたり 2 + (default branch のコミット数 / 100) に、PR あたり 4〜5 + コミット数、PR のない branch あたり 1 + コミット数を加えたものである。認証時の上限は 5,000 要求/時、未認証では 60 要求/時であり、未認証での利用は小さなリポジトリに限られる。GraphQL への切り替えは、この要求数が運用上の制約になった時点で再評価する。
 
+### ローカル clone の取得方式
+
+`git` の参照系コマンド (`rev-parse`、`remote get-url`、`symbolic-ref`、`for-each-ref`、`merge-base`、`rev-list`、`log`) だけを `--no-optional-locks` 付きで実行し、fetch、checkout など refs と作業ツリーを変更する操作は行わない。利用者や system の git 設定 (alias、pager、hook) は読まない。
+
+| 対象 | 方法 |
+|---|---|
+| リポジトリの同定 | `origin` の URL を GitHub の `owner/name` に変換する (https、`git@github.com:`、`ssh://` に対応)。GitHub 以外または remote が無い場合は `local/<ディレクトリ名>` |
+| default branch | `refs/remotes/origin/HEAD` が指す branch。無ければ `main`、`master` の順に存在する local branch |
+| 比較の基準 | `origin/<default>`。無ければ local の default branch |
+| 項目 | default 以外の各 local branch について、基準との merge-base 以降のコミット (`git log --numstat`) |
+| 未 push | `origin/<branch>` が存在すれば `origin/<branch>..<branch>` のコミット、無ければ全コミット |
+| default branch の未 push | `origin/<default>..<default>` にコミットがあれば、default branch 名の項目として含める |
+| ahead / behind | `git rev-list --left-right --count <基準>...<branch>` |
+| 週次コミット数 | 基準 (push 済みの default branch) のコミットを author date の週で数える |
+
+項目の状態は `local`、`sources` は `["local"]`、key は GitHub の branch 項目と同じ `owner/name/branch-<符号化した名前>` とする (統合で突き合わせるため)。期間に重ならない branch は含めない。merge commit の差分は 1 親目に対するもの、バイナリは行数に数えない。
+
 ### branch の期間
 
 - git は branch の作成時刻を保持しない。開始点は default branch との merge-base 以降の最初のコミットで近似する
@@ -336,7 +353,7 @@ gantt
 |---|---|---|
 | `--config <path>` | 全体 | 設定ファイル。省略時はリポジトリ直下の `dev-trend.toml` を読む |
 | `--out <dir>` | 全体 | 出力先。手元実行時の既定は `.work/out` |
-| `--repo` `--owner` `--local <path>` | collect | 対象の追加または上書き。繰り返し指定できる |
+| `--repo` `--owner` `--local <path>` | collect | 対象の追加。繰り返し指定できる。`--local` は clone 内の任意のディレクトリでよい |
 | `--since` `--until` | collect、render | 対象期間 |
 | `--data <path>` | prepare、render、check | 正規化 JSON。省略時は `<out>/data.json` |
 | `--summaries <dir>` | prepare、render、check | 要約結果のディレクトリ。省略時は `<out>/summaries` |
@@ -354,7 +371,7 @@ collect の動作:
 - 対象は、設定の `owners` と `--owner` の public リポジトリ一覧、設定の `repos` と `--repo` をこの順に合わせ、`exclude` を除いたものとする
 - 期間は `--since` / `--until` で指定する。省略時は今日 (UTC) を含む週の月曜日から `range.weeks` 週さかのぼった月曜日を開始、今日を終了とする
 - 出力は `<out>/data.json`。進行状況 (リポジトリごとの項目数と要求数) を標準エラー出力に書く
-- `--local` と設定の `local` は実装段階 5 で対応する
+- `--local <path>` と設定の `local` はローカル clone を対象に加える。GitHub の対象が無くローカルだけでも実行でき、その場合は API に接続しない
 
 ローカル実行:
 
