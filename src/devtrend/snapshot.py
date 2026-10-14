@@ -124,7 +124,7 @@ def integrate(report: Report, snapshots: list[Snapshot]) -> Report:
 
         items: list[Item] = []
         for item in repo.items:
-            items.append(replace(item, history=_history(item.key, past) + _current_point(item, today)))
+            items.append(replace(item, history=_with_current(_history(item.key, past), item, today)))
 
         recovered: dict[str, Item] = {}
         for _week, old in past:
@@ -157,7 +157,10 @@ def _history(key: str, past: list[tuple[date, Repo]]) -> tuple[AheadBehind, ...]
     return tuple(points)
 
 
-def _current_point(item: Item, today: date) -> tuple[AheadBehind, ...]:
+def _with_current(points: tuple[AheadBehind, ...], item: Item, today: date) -> tuple[AheadBehind, ...]:
+    """現在の値を末尾に置く。同じ週の記録 (読み取り専用で読んだ今週分) は現在の値で置き換える。"""
     if item.ahead is None or item.behind is None:
-        return ()
-    return (AheadBehind(date=week_start(today), ahead=item.ahead, behind=item.behind),)
+        return points
+    week = week_start(today)
+    current = AheadBehind(date=week, ahead=item.ahead, behind=item.behind)
+    return tuple(p for p in points if p.date != week) + (current,)

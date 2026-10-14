@@ -382,3 +382,39 @@ class SnapshotCommandTest(CollectCommandTest):
         self.assertEqual(code, cli.EXIT_OK, log)
         self.assertFalse((self.out / "snap").exists())
         self.assertNotIn("snapshot -> ", log)
+
+    def test_read_only_reads_current_week_file(self) -> None:
+        import json
+        from dataclasses import replace
+        from datetime import date
+
+        from devtrend.snapshot import write_snapshot
+        from tests.support import load_fixture
+
+        # data ブランチ相当のディレクトリに、今週の記録として消えた branch を含む fixture を置く。
+        recorded = load_fixture()
+        gone = replace(recorded.repos[1], items=tuple(i for i in recorded.repos[1].items if i.key == "sample-user/texloom/pr-4"))
+        write_snapshot(self.out / "snap", replace(recorded, repos=(gone,)), date(2026, 10, 5))
+        code, log, _ = self._run(
+            ["collect", "--repo", "sample-user/texloom", "--since", "2026-08-31", "--snapshots", str(self.out / "snap"), "--snapshots-read-only"]
+        )
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertIn("snapshots: 1 件を統合", log)
+        data = json.loads((self.out / "data.json").read_text(encoding="utf-8"))
+        keys = {i["key"] for i in data["repos"][0]["items"]}
+        self.assertIn("sample-user/texloom/pr-4", keys)
+        pr7 = next(i for i in data["repos"][0]["items"] if i["key"] == "sample-user/texloom/pr-7")
+        # 今週の記録と現在の値は同じ週なので 1 点にまとまる。
+        self.assertEqual([h["date"] for h in pr7["history"]], ["2026-10-05"])
+
+    def test_local_only_run_does_not_touch_snapshots(self) -> None:
+        from tests.gitfixture import build_clone
+
+        clone = build_clone(self.out / "clone", remote_url=None)
+        snap = self.out / "snap"
+        snap.mkdir()
+        (snap / "2026-10-05.json").write_text("{}", encoding="utf-8")
+        code, log, _ = self._run(["collect", "--local", str(clone), "--since", "2026-08-31", "--snapshots", str(snap)])
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertEqual((snap / "2026-10-05.json").read_text(encoding="utf-8"), "{}")
+        self.assertIn("スナップショットの保存と統合を行わない", log)

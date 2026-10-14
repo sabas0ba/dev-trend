@@ -25,7 +25,7 @@ from devtrend.model import DateRange, ModelError, Report, dump_report, load_repo
 from devtrend.prepare import build_bundle, select_entries, write_bundle
 from devtrend.render import OUTPUT_FILES, render_all
 from devtrend.select import narrow_range, parse_day
-from devtrend.snapshot import SNAPSHOTS_DIR, integrate, load_snapshots, prune_snapshots, snapshot_path, strip_local, write_snapshot
+from devtrend.snapshot import SNAPSHOTS_DIR, integrate, load_snapshots, prune_snapshots, strip_local, write_snapshot
 from devtrend.summaries import SUMMARIES_DIR, SummaryLoad, load_summaries
 from devtrend.timeline import week_start
 
@@ -231,7 +231,11 @@ def run_collect(
 
         generated_at = now or datetime.now(timezone.utc)
         if config.snapshot.enabled or args.snapshots:
-            github_repos = _apply_snapshots(args, config, github_repos, bounds, generated_at, today)
+            if wants_github:
+                github_repos = _apply_snapshots(args, config, github_repos, bounds, generated_at, today)
+            else:
+                # GitHub 側を収集していない実行で空の結果を保存すると、その週の記録を消してしまう。
+                _log("snapshots: GitHub の対象が無いため、スナップショットの保存と統合を行わない")
 
         local_repos = []
         local_options = LocalOptions(range=bounds, language=config.summary.language)
@@ -358,13 +362,13 @@ def _apply_snapshots(
     """
     directory = Path(args.snapshots) if args.snapshots else Path(args.out) / SNAPSHOTS_DIR
     current = Report(generated_at=generated_at, range=bounds, repos=tuple(github_repos))
+    # 書いた直後のファイルは現在の結果そのものなので読まない。読み取り専用では今週の記録も
+    # 他の実行が残したものであり、統合の対象に含める (同じ週の推移は現在の値で上書きされる)。
     written: Path | None = None
     if not args.snapshots_read_only:
         written = write_snapshot(directory, strip_local(current), today)
         removed = prune_snapshots(directory, today, config.snapshot.keep_weeks)
         _log(f"snapshot -> {written}" + (f" ({len(removed)} 件を削除)" if removed else ""))
-    else:
-        written = snapshot_path(directory, today)
     load = load_snapshots(directory, exclude=written)
     for problem in load.problems:
         _log(f"warning: スナップショットを読み飛ばす: {problem}")
