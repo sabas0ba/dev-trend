@@ -7,7 +7,16 @@ import unittest
 import urllib.request
 from datetime import date, datetime, timezone
 
-from devtrend.github.client import GitHubClient, GitHubError, RateLimitError, Response, parse_next_link
+from devtrend.github.client import (
+    GitHubClient,
+    GitHubError,
+    RateLimitError,
+    Response,
+    TransportError,
+    next_page_url,
+    parse_next_link,
+    urllib_transport,
+)
 from devtrend.github.collector import (
     CollectError,
     CollectOptions,
@@ -32,6 +41,18 @@ class LinkHeaderTest(unittest.TestCase):
         self.assertEqual(parse_next_link(header), "https://api.github.com/x?page=2")
         self.assertIsNone(parse_next_link('<https://api.github.com/x?page=1>; rel="prev"'))
         self.assertIsNone(parse_next_link(None))
+
+
+class NextPageTest(unittest.TestCase):
+    def test_keeps_original_path_and_takes_page(self) -> None:
+        current = "https://api.github.com/repos/o/r/commits?per_page=100&sha=main"
+        link = '<https://api.github.com/repositories/42/commits?page=2&per_page=100&sha=main>; rel="next"'
+        self.assertEqual(next_page_url(current, link), "https://api.github.com/repos/o/r/commits?page=2&per_page=100&sha=main")
+        self.assertIsNone(next_page_url(current, None))
+
+    def test_falls_back_to_link_without_page(self) -> None:
+        link = '<https://api.github.com/repos/o/r/commits?cursor=abc>; rel="next"'
+        self.assertEqual(next_page_url("https://api.github.com/repos/o/r/commits", link), "https://api.github.com/repos/o/r/commits?cursor=abc")
 
 
 class ClientTest(unittest.TestCase):
@@ -88,6 +109,14 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(raised.exception.status, 401)
         self.assertIn("Bad credentials", str(raised.exception))
         self.assertEqual(len(transport.requests), 1)
+
+    def test_transport_error_hides_request_headers(self) -> None:
+        request = urllib.request.Request("http://127.0.0.1:9/unreachable")
+        request.add_header("Authorization", "Bearer secret-token")
+        with self.assertRaises(TransportError) as raised:
+            urllib_transport(request)
+        self.assertNotIn("secret-token", str(raised.exception))
+        self.assertIn("/unreachable", str(raised.exception))
 
     def test_get_optional_returns_none_on_404(self) -> None:
         transport = RecordedTransport({"https://api.github.com/x": {"status": 404, "body": {"message": "Not Found"}}})

@@ -26,4 +26,4 @@ collect ──> data.json ──> prepare ──> 依頼バンドル ──> [�
 
 ## 状態
 
-実装段階 3 (GitHub API collector) まで完了。`collect` は GitHub API から正規化 JSON を生成し、`render` はそれを 3 形式で出力できる。`prepare` と要約結果の取り込みは段階 4、ローカル clone は段階 5 で追加する。段階の定義は [開発](development.md#実装の進め方) を参照する。
+実装段階 4 (prepare と要約結果の検証・取り込み) まで完了。collect、prepare、外部エージェントによる要約、check、render の一連の流れが手元で完結する。ローカル clone は段階 5、スナップショット蓄積は段階 6、定期生成と Pages は段階 7 で追加する。段階の定義は [開発](development.md#実装の進め方) を参照する。

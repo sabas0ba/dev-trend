@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "instructions_version": 1,
+  "generated_at": "2026-10-05T01:02:03Z",
+  "language": "ja",
+  "max_chars": 200,
+  "working_directory": ".",
+  "summaries_dir": "out/summaries",
+  "items": [
+    {
+      "key": "sample-user/texloom/pr-4",
+      "input_hash": "c26b6efc2ef36b4e4e9abd014a244ba2740e07dcf3fbce1607552ac75d723e04",
+      "reason": "missing",
+      "context": "out/requests/context/sample-user__texloom__pr-4.md",
+      "output": "out/summaries/sample-user__texloom__pr-4.json"
+    },
+    {
+      "key": "sample-user/texloom/branch-exp-2Fgpu--skin",
+      "input_hash": "ef9ec0105f0593b3a1da9f974f06272139d70621cb3b3eb10c0d55165a1ce05a",
+      "reason": "missing",
+      "context": "out/requests/context/sample-user__texloom__branch-exp-2Fgpu--skin.md",
+      "output": "out/summaries/sample-user__texloom__branch-exp-2Fgpu--skin.json"
+    },
+    {
+      "key": "sample-user/texloom/pr-7",
+      "input_hash": "a73875ea83656df5cd33f9aa15a7cd6c9f80b66d0da3b445f5a6de471ab0b02b",
+      "reason": "missing",
+      "context": "out/requests/context/sample-user__texloom__pr-7.md",
+      "output": "out/summaries/sample-user__texloom__pr-7.json"
+    }
+  ]
+}
