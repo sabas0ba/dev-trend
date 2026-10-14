@@ -19,6 +19,8 @@ from devtrend import __version__
 from devtrend.config import Config, ConfigError, load_config
 from devtrend.github.client import GitHubClient, GitHubError
 from devtrend.github.collector import CollectError, CollectOptions, collect_repo, list_owner_repos
+from devtrend.local.collector import LocalCollectError, LocalOptions, collect_local
+from devtrend.merge import merge_repos
 from devtrend.model import DateRange, ModelError, Report, dump_report, load_report
 from devtrend.prepare import build_bundle, select_entries, write_bundle
 from devtrend.render import OUTPUT_FILES, render_all
@@ -191,26 +193,39 @@ def run_collect(
 ) -> int:
     try:
         config = _load_config(args)
-        if args.local or config.targets.local:
-            return _error("ローカル clone の収集は未実装 (実装段階 5)")
         today = today or datetime.now(timezone.utc).date()
         bounds = _range_from_args(args, config, today)
-        token = os.environ.get(TOKEN_ENV) or None
-        client = client_factory(token)
-        if not client.authenticated:
-            _log(f"{TOKEN_ENV} が未設定のため、未認証の低い rate limit で GitHub API に接続する")
-        targets = resolve_targets(client, config, args)
-        if not targets:
-            return _error("対象リポジトリがない (--repo / --owner または設定ファイルで指定する)")
+        local_paths = [Path(p) for p in list(config.targets.local) + list(args.local)]
+        wants_github = bool(config.targets.owners or config.targets.repos or args.owner or args.repo)
+        if not wants_github and not local_paths:
+            return _error("対象がない (--repo / --owner / --local または設定ファイルで指定する)")
 
-        options = CollectOptions(range=bounds, language=config.summary.language)
-        repos = []
-        for repo_id in targets:
-            before = client.request_count
-            repo = collect_repo(client, repo_id, options)
-            repos.append(repo)
-            _log(f"collect {repo_id}: {len(repo.items)} items, {client.request_count - before} requests")
-    except (ConfigError, CollectError, GitHubError, ValueError) as error:
+        github_repos = []
+        requests = 0
+        if wants_github:
+            token = os.environ.get(TOKEN_ENV) or None
+            client = client_factory(token)
+            if not client.authenticated:
+                _log(f"{TOKEN_ENV} が未設定のため、未認証の低い rate limit で GitHub API に接続する")
+            targets = resolve_targets(client, config, args)
+            if not targets and not local_paths:
+                return _error("対象リポジトリがない (--repo / --owner または設定ファイルで指定する)")
+            options = CollectOptions(range=bounds, language=config.summary.language)
+            for repo_id in targets:
+                before = client.request_count
+                repo = collect_repo(client, repo_id, options)
+                github_repos.append(repo)
+                _log(f"collect {repo_id}: {len(repo.items)} items, {client.request_count - before} requests")
+            requests = client.request_count
+
+        local_repos = []
+        local_options = LocalOptions(range=bounds, language=config.summary.language)
+        for path in local_paths:
+            repo = collect_local(path, local_options)
+            local_repos.append(repo)
+            _log(f"collect {path} ({repo.id}): {len(repo.items)} local items")
+        repos = merge_repos(github_repos, local_repos, config.summary.language)
+    except (ConfigError, CollectError, LocalCollectError, GitHubError, ValueError) as error:
         return _error(str(error))
 
     report = Report(generated_at=now or datetime.now(timezone.utc), range=bounds, repos=tuple(repos))
@@ -218,7 +233,7 @@ def run_collect(
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / DATA_FILE
     path.write_text(dump_report(report), encoding="utf-8")
-    _log(f"data -> {path} ({bounds.start} .. {bounds.end}, {client.request_count} requests)")
+    _log(f"data -> {path} ({bounds.start} .. {bounds.end}, {requests} requests)")
     return EXIT_OK
 
 
