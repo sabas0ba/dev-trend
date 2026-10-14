@@ -307,6 +307,17 @@ def _detail_section(item: ItemView) -> str:
     if item.summary is not None and item.summary.generated_by:
         summary += f'<p class="muted">summary by {esc(item.summary.generated_by)}</p>'
 
+    history = ""
+    if len(item.item.history) > 1:
+        rows = "".join(
+            f'<tr><td>{esc(h.date.isoformat())}</td><td class="num">{h.ahead}</td><td class="num">{h.behind}</td></tr>'
+            for h in item.item.history
+        )
+        history = (
+            "<details><summary>ahead / behind の推移</summary>"
+            f'<table class="history"><thead><tr><th>week</th><th>ahead</th><th>behind</th></tr></thead><tbody>{rows}</tbody></table></details>'
+        )
+
     commits = "".join(
         f'<li><code>{esc(c.sha[:7])}</code> {esc(c.date.isoformat())} {esc(c.subject)} '
         f'<span class="muted">+{c.additions} -{c.deletions}{"" if c.pushed else " (unpushed)"}</span></li>'
@@ -316,7 +327,7 @@ def _detail_section(item: ItemView) -> str:
         f'<section class="item" id="{key_to_html_id(item.key)}">'
         f"<h3><span class=\"state {_STATE_CLASS[item.state]}\">{esc(STATE_SYMBOL[item.state])}</span> "
         f"{esc(item.item.branch)} <span class=\"muted\">{esc(item.ref)} {esc(item.state.value)} {esc(item.period_text)} {esc(item.stats_text)}</span></h3>"
-        f"<dl>{''.join(meta)}</dl>{summary}<details><summary>commits ({len(item.item.commits)})</summary><ul>{commits}</ul></details>"
+        f"<dl>{''.join(meta)}</dl>{summary}{history}<details><summary>commits ({len(item.item.commits)})</summary><ul>{commits}</ul></details>"
         "</section>"
     )
 

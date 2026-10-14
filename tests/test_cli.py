@@ -332,3 +332,53 @@ class PrepareAndCheckTest(unittest.TestCase):
         self.assertEqual(code, cli.EXIT_OK, err)
         self.assertIn("valid: 1 / 8", out)
         self.assertIn("missing  sample-user/texloom/pr-4", out)
+
+
+class SnapshotCommandTest(CollectCommandTest):
+    def test_snapshots_accumulate_across_runs(self) -> None:
+        import json
+        from datetime import date
+
+        (self.out / "dev-trend.toml").write_text("[snapshot]\nenabled = true\nkeep_weeks = 4\n", encoding="utf-8")
+        # 記録済み応答は 2026-10-05 までの期間に対するものなので、期間を固定し today だけを進める。
+        argv = [
+            "--config", str(self.out / "dev-trend.toml"),
+            "collect", "--repo", "sample-user/texloom", "--since", "2026-08-31", "--until", "2026-10-05",
+        ]
+        code, log, _ = self._run(argv)
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertIn("snapshot -> ", log)
+        names = sorted(p.name for p in (self.out / "snapshots").glob("*.json"))
+        self.assertEqual(names, ["2026-10-05.json"])
+
+        # 翌週の実行は前週のスナップショットを統合し、open PR の推移が 2 点になる。
+        from datetime import datetime, timezone
+
+        from devtrend.github.client import GitHubClient
+        from tests.support import RecordedTransport
+
+        transport = RecordedTransport.from_fixture("texloom.json")
+        args = cli.build_parser().parse_args(["--out", str(self.out), *argv])
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = cli.run_collect(
+                args,
+                client_factory=lambda token: GitHubClient(token=token, transport=transport, sleep=lambda _s: None),
+                today=date(2026, 10, 12),
+                now=datetime(2026, 10, 12, tzinfo=timezone.utc),
+            )
+        self.assertEqual(code, cli.EXIT_OK, stderr.getvalue())
+        self.assertIn("snapshots: 1 件を統合", stderr.getvalue())
+        data = json.loads((self.out / "data.json").read_text(encoding="utf-8"))
+        pr7 = next(i for i in data["repos"][0]["items"] if i["key"] == "sample-user/texloom/pr-7")
+        self.assertEqual([h["date"] for h in pr7["history"]], ["2026-10-05", "2026-10-12"])
+        names = sorted(p.name for p in (self.out / "snapshots").glob("*.json"))
+        self.assertEqual(names, ["2026-10-05.json", "2026-10-12.json"])
+
+    def test_read_only_does_not_write(self) -> None:
+        code, log, _ = self._run(
+            ["collect", "--repo", "sample-user/texloom", "--since", "2026-08-31", "--snapshots", str(self.out / "snap"), "--snapshots-read-only"]
+        )
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertFalse((self.out / "snap").exists())
+        self.assertNotIn("snapshot -> ", log)
