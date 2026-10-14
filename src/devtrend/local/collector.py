@@ -83,14 +83,13 @@ def _item(repo_id: str, branch: str, head_sha: str, entries: list[LogEntry], unp
 
 
 def _weekly(git: Git, base_ref: str, bounds: DateRange) -> tuple[WeeklyCount, ...]:
+    """基準 branch のコミットを author date の週で数える。
+
+    `--since` / `--until` は committer date で枝刈りし、rebase や cherry-pick で author date だけが
+    期間内のコミットを落とすため使わない。履歴全体を読み、author date で絞る。
+    """
     counts: dict[date, int] = {}
-    output = git.run(
-        "log",
-        base_ref,
-        "--format=%aI",
-        f"--since={bounds.start.isoformat()}T00:00:00",
-        f"--until={bounds.end.isoformat()}T23:59:59",
-    )
+    output = git.run("log", base_ref, "--format=%aI")
     for line in output.splitlines():
         if not line.strip():
             continue

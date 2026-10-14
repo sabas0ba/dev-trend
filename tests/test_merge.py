@@ -6,7 +6,7 @@ import unittest
 from dataclasses import replace
 from datetime import date
 
-from devtrend.merge import merge_items, merge_repos
+from devtrend.merge import MergeError, merge_items, merge_repos, shares_history
 from devtrend.model import Commit, Extract, Item, Repo, State
 from tests.support import load_fixture
 
@@ -60,6 +60,43 @@ class MergeItemsTest(unittest.TestCase):
         self.assertEqual(merged.pr, self.github.pr)
         self.assertEqual(merged.extract.commit_types, {"feat": 3, "fix": 2, "test": 1})
         self.assertEqual(merged.extract.top_paths, self.github.extract.top_paths)
+
+
+class IdentityTest(unittest.TestCase):
+    def setUp(self) -> None:
+        report = load_fixture()
+        self.github_repo = report.repos[1]
+        self.pr7 = self.github_repo.items[2]
+
+    def _local_repo(self, *items: Item) -> Repo:
+        return Repo(id="sample-user/texloom", default_branch="main", weekly_commits=(), items=tuple(items))
+
+    def test_reused_branch_name_without_shared_commits_stays_local(self) -> None:
+        foreign = Commit(sha="e" * 40, date=date(2026, 10, 1), subject="feat: new work", additions=1, deletions=0, pushed=False)
+        local = replace(
+            local_item(self.pr7, [], "e" * 40, 1, 0),
+            commits=(foreign,),
+            key="sample-user/texloom/branch-feat-2Ftiling",
+        )
+        self.assertFalse(shares_history(self.pr7, local))
+        merged = merge_repos([self.github_repo], [self._local_repo(local)], "ja")
+        items = {i.key: i for i in merged[0].items}
+        self.assertEqual(items["sample-user/texloom/pr-7"], self.pr7)
+        self.assertEqual(items["sample-user/texloom/branch-feat-2Ftiling"].state, State.LOCAL)
+
+    def test_branch_without_pr_merges_by_ref_name(self) -> None:
+        branch_item = self.github_repo.items[3]  # local-exp-scratch: PR なし
+        github_branch = replace(branch_item, key="sample-user/texloom/branch-exp-2Fscratch", state=State.BRANCH, sources=("github",))
+        repo = replace(self.github_repo, items=(github_branch,))
+        rewritten = Commit(sha="d" * 40, date=date(2026, 10, 2), subject="wip: rewritten", additions=1, deletions=0, pushed=False)
+        local = replace(local_item(github_branch, [], "d" * 40, 1, 0), commits=(rewritten,))
+        merged = merge_repos([repo], [self._local_repo(local)], "ja")
+        self.assertEqual(len(merged[0].items), 1)
+        self.assertEqual(merged[0].items[0].sources, ("github", "local"))
+
+    def test_duplicate_local_clones_are_rejected(self) -> None:
+        with self.assertRaises(MergeError):
+            merge_repos([], [self._local_repo(), self._local_repo()], "ja")
 
 
 class MergeReposTest(unittest.TestCase):

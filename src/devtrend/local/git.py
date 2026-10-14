@@ -124,6 +124,8 @@ class Git:
             f"--format={_RECORD}%H{_FIELD}%aI{_FIELD}%s",
             "--numstat",
             "--no-renames",
+            # 既定では merge commit に numstat が付かないため、1 親目との差分を明示する。
+            "--diff-merges=first-parent",
             spec,
             *extra,
         )

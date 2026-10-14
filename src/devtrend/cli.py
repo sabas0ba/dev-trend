@@ -20,7 +20,7 @@ from devtrend.config import Config, ConfigError, load_config
 from devtrend.github.client import GitHubClient, GitHubError
 from devtrend.github.collector import CollectError, CollectOptions, collect_repo, list_owner_repos
 from devtrend.local.collector import LocalCollectError, LocalOptions, collect_local
-from devtrend.merge import merge_repos
+from devtrend.merge import MergeError, merge_repos
 from devtrend.model import DateRange, ModelError, Report, dump_report, load_report
 from devtrend.prepare import build_bundle, select_entries, write_bundle
 from devtrend.render import OUTPUT_FILES, render_all
@@ -225,7 +225,7 @@ def run_collect(
             local_repos.append(repo)
             _log(f"collect {path} ({repo.id}): {len(repo.items)} local items")
         repos = merge_repos(github_repos, local_repos, config.summary.language)
-    except (ConfigError, CollectError, LocalCollectError, GitHubError, ValueError) as error:
+    except (ConfigError, CollectError, LocalCollectError, MergeError, GitHubError, ValueError) as error:
         return _error(str(error))
 
     report = Report(generated_at=now or datetime.now(timezone.utc), range=bounds, repos=tuple(repos))

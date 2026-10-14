@@ -224,11 +224,12 @@ class CollectCommandTest(unittest.TestCase):
         self.assertEqual(code, cli.EXIT_OK, log)
         data = json.loads((self.out / "data.json").read_text(encoding="utf-8"))
         self.assertEqual([r["id"] for r in data["repos"]], ["sample-user/texloom"])
-        by_branch = {i["branch"]: i for i in data["repos"][0]["items"]}
-        self.assertEqual(by_branch["feat/tiling"]["sources"], ["github", "local"])
-        self.assertEqual(by_branch["feat/tiling"]["state"], "open")
-        self.assertTrue(any(not c["pushed"] for c in by_branch["feat/tiling"]["commits"]))
-        self.assertEqual(by_branch["exp/local-only"]["state"], "local")
+        by_key = {i["key"]: i for i in data["repos"][0]["items"]}
+        # 記録済み応答の PR 7 とローカルの feat/tiling はコミットを共有しないため、別項目として残る。
+        self.assertEqual(by_key["sample-user/texloom/pr-7"]["sources"], ["github"])
+        self.assertEqual(by_key["sample-user/texloom/branch-feat-2Ftiling"]["state"], "local")
+        self.assertEqual(by_key["sample-user/texloom/branch-exp-2Flocal--only"]["state"], "local")
+        self.assertEqual(data["repos"][0]["weekly_commits"][0], {"week": "2026-08-31", "count": 2})
 
     def test_nonexistent_local_path_is_error(self) -> None:
         code, log, _ = self._run(["collect", "--local", str(self.out / "nope")])

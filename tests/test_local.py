@@ -51,7 +51,7 @@ class CollectLocalTest(unittest.TestCase):
     def test_items(self) -> None:
         repo = collect_local(self.clone, self.options)
         by_branch = {item.branch: item for item in repo.items}
-        self.assertEqual(sorted(by_branch), ["exp/local-only", "feat/tiling", "main"])
+        self.assertEqual(sorted(by_branch), ["exp/local-only", "feat/merged", "feat/tiling", "main"])
         self.assertTrue(all(item.state is State.LOCAL and item.sources == ("local",) for item in repo.items))
 
         tiling = by_branch["feat/tiling"]
@@ -72,6 +72,20 @@ class CollectLocalTest(unittest.TestCase):
         self.assertEqual(scratch.unpushed_count, 1)
         self.assertEqual((scratch.ahead, scratch.behind), (1, 0))
 
+    def test_merge_commit_has_first_parent_diff(self) -> None:
+        repo = collect_local(self.clone, self.options)
+        merged = next(item for item in repo.items if item.branch == "feat/merged")
+        by_subject = {c.subject: c for c in merged.commits}
+        self.assertIn("Merge main into feat/merged", by_subject)
+        merge_commit = by_subject["Merge main into feat/merged"]
+        # main 側の変更 (fix: seed handling) が 1 親目との差分として数えられる。
+        self.assertGreater(merge_commit.additions + merge_commit.deletions, 0)
+
+    def test_weekly_counts_use_author_date(self) -> None:
+        # 09-10 のコミットは committer date が 10-20 (期間外) だが author date で数える。
+        repo = collect_local(self.clone, self.options)
+        self.assertEqual([(w.week.isoformat(), w.count) for w in repo.weekly_commits], [("2026-08-31", 2), ("2026-09-07", 1)])
+
     def test_stale_branch_is_skipped(self) -> None:
         repo = collect_local(self.clone, self.options)
         self.assertNotIn("old/stale", {item.branch for item in repo.items})
@@ -90,7 +104,7 @@ class CollectLocalTest(unittest.TestCase):
         self.assertEqual(repo.id, "local/plain")
         self.assertEqual(repo.default_branch, "main")
         branches = {item.branch for item in repo.items}
-        self.assertEqual(branches, {"exp/local-only", "feat/tiling"})
+        self.assertEqual(branches, {"exp/local-only", "feat/merged", "feat/tiling"})
         self.assertTrue(all(not c.pushed for item in repo.items for c in item.commits))
 
     def test_not_a_work_tree(self) -> None:

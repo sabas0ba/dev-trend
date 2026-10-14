@@ -64,9 +64,9 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
 | 未 push | `origin/<branch>` が存在すれば `origin/<branch>..<branch>` のコミット、無ければ全コミット |
 | default branch の未 push | `origin/<default>..<default>` にコミットがあれば、default branch 名の項目として含める |
 | ahead / behind | `git rev-list --left-right --count <基準>...<branch>` |
-| 週次コミット数 | 基準 (push 済みの default branch) のコミットを author date の週で数える |
+| 週次コミット数 | 基準 (push 済みの default branch) の全コミットを読み、author date が期間内のものを週で数える (committer date による枝刈りは使わない) |
 
-項目の状態は `local`、`sources` は `["local"]`、key は GitHub の branch 項目と同じ `owner/name/branch-<符号化した名前>` とする (統合で突き合わせるため)。期間に重ならない branch は含めない。merge commit の差分は 1 親目に対するもの、バイナリは行数に数えない。
+項目の状態は `local`、`sources` は `["local"]`、key は GitHub の branch 項目と同じ `owner/name/branch-<符号化した名前>` とする (統合で突き合わせるため)。期間に重ならない branch は含めない。merge commit の差分は `--diff-merges=first-parent` による 1 親目に対するもの、バイナリは行数に数えない。
 
 ### branch の期間
 
