@@ -428,7 +428,7 @@ publish_local = false          # ローカル由来の項目を公開先に含�
 `build-report.yml` が定期生成を行う。
 
 - 起動条件: main への push、週次の schedule (月曜 00:00 UTC)、手動実行 (workflow_dispatch)
-- job 構成: `test` (`make check`) の成功後に `build` を実行する。`build` は `scripts/data-branch.sh checkout` で data ブランチを `.work/data` に取り出し、`scripts/build-report.sh` で collect、prepare、check、render を実行して生成物を `docs/` に配置し、data ブランチと main にそれぞれコミットする
+- job 構成: `test` (`make check`) の成功後に `build` を実行する。`build` は `scripts/data-branch.sh checkout` で data ブランチを `.work/data` に取り出し、`scripts/build-report.sh prepare` で collect と prepare を実行し、エージェント step の後に `scripts/build-report.sh render` で check と render を実行して生成物を `docs/` に配置し、data ブランチと main にそれぞれコミットする。エージェント step を prepare と render の間に置くことで、同じ実行で書かれた要約結果がそのレポートに反映される
 - 権限: 既定は `contents: read`。書き込み権限は `build` job にのみ与える。`test` job は `persist-credentials: false` とする
 - 認証: `github.token` を `GITHUB_TOKEN` として渡す。LLM のキーは置かない
 - `concurrency` で同時実行を抑止する
@@ -451,7 +451,7 @@ make run ARGS="--out .work/out collect --snapshots .work/data/snapshots --snapsh
 make run ARGS="--out .work/out render --summaries .work/data/summaries"
 ```
 
-手元で workflow と同じ手順を通す場合は `scripts/build-report.sh` を使う (`CONFIG`、`OUT_DIR`、`DATA_DIR` で入出力を変えられる)。
+手元で workflow と同じ手順を通す場合は `scripts/build-report.sh` を使う (`CONFIG`、`OUT_DIR`、`DATA_DIR` で入出力を変えられる)。引数なしで全段階を実行し、`prepare` または `render` で前半と後半だけを実行できる。
 
 Pages の公開は `docs/` を Source とする (Settings → Pages → Deploy from a branch、`main` の `/docs`)。本リポジトリは private であり、private リポジトリの Pages 公開には GitHub Pro 以上の plan を要する。公開の有効化または public 化は利用者が判断する。workflow は Pages の設定を変更しない。
 

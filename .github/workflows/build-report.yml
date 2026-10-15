@@ -63,17 +63,21 @@ jobs:
       - name: Check out the data branch
         run: scripts/data-branch.sh checkout .work/data data
 
-      - name: Build report
+      - name: Collect and prepare summary requests
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: scripts/build-report.sh
+        run: scripts/build-report.sh prepare
 
       - name: Summarize
         # エージェントの接続は利用者が用意する。既定では無効であり、有効化しても
         # 手段が未設定であることを通知するだけに留める (LLM のキーは本 workflow に置かない)。
+        # render の前に置き、この実行で書かれた要約結果を同じ実行のレポートに反映する。
         if: ${{ inputs.summarize }}
         run: |
           echo "::notice::要約のエージェント step は未設定です。.work/out/requests/ を入力に、.work/data/summaries/ へ結果を書く手段を用意してください。"
+
+      - name: Validate summaries and render report
+        run: scripts/build-report.sh render
 
       - name: Commit snapshots and summaries
         run: scripts/data-branch.sh commit .work/data data "chore: update snapshots and summaries"
