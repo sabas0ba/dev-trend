@@ -25,6 +25,7 @@ from devtrend.model import DateRange, ModelError, Report, dump_report, load_repo
 from devtrend.prepare import build_bundle, select_entries, write_bundle
 from devtrend.render import OUTPUT_FILES, render_all
 from devtrend.select import narrow_range, parse_day
+from devtrend.snapshot import SNAPSHOTS_DIR, integrate, load_snapshots, prune_snapshots, strip_local, write_snapshot
 from devtrend.summaries import SUMMARIES_DIR, SummaryLoad, load_summaries
 from devtrend.timeline import week_start
 
@@ -102,6 +103,16 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--owner", action="append", default=[], metavar="OWNER", help="対象のユーザまたは organization を追加する")
     collect.add_argument("--local", action="append", default=[], metavar="PATH", help="対象のローカル clone を追加する")
     _add_range_arguments(collect)
+    collect.add_argument(
+        "--snapshots",
+        metavar="DIR",
+        help=f"スナップショットのディレクトリ (既定: <out>/{SNAPSHOTS_DIR})。指定すると設定の snapshot.enabled に関わらず蓄積を有効にする",
+    )
+    collect.add_argument(
+        "--snapshots-read-only",
+        action="store_true",
+        help="スナップショットを読むだけで書かない (手元で data ブランチの checkout を参照するとき)",
+    )
 
     prepare = subparsers.add_parser("prepare", help="要約の依頼バンドルを出力する")
     _add_data_arguments(prepare)
@@ -218,6 +229,14 @@ def run_collect(
                 _log(f"collect {repo_id}: {len(repo.items)} items, {client.request_count - before} requests")
             requests = client.request_count
 
+        generated_at = now or datetime.now(timezone.utc)
+        if config.snapshot.enabled or args.snapshots:
+            if wants_github:
+                github_repos = _apply_snapshots(args, config, github_repos, bounds, generated_at, today)
+            else:
+                # GitHub 側を収集していない実行で空の結果を保存すると、その週の記録を消してしまう。
+                _log("snapshots: GitHub の対象が無いため、スナップショットの保存と統合を行わない")
+
         local_repos = []
         local_options = LocalOptions(range=bounds, language=config.summary.language)
         for path in local_paths:
@@ -228,7 +247,7 @@ def run_collect(
     except (ConfigError, CollectError, LocalCollectError, MergeError, GitHubError, ValueError) as error:
         return _error(str(error))
 
-    report = Report(generated_at=now or datetime.now(timezone.utc), range=bounds, repos=tuple(repos))
+    report = Report(generated_at=generated_at, range=bounds, repos=tuple(repos))
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / DATA_FILE
@@ -327,6 +346,35 @@ def run_check(args: argparse.Namespace) -> int:
     for key in load.missing:
         print(f"missing  {key}")
     return EXIT_ERROR if load.problems else EXIT_OK
+
+
+def _apply_snapshots(
+    args: argparse.Namespace,
+    config: Config,
+    github_repos: list,
+    bounds: DateRange,
+    generated_at: datetime,
+    today: date,
+) -> list:
+    """GitHub 側の結果をスナップショットとして保存し、過去分を統合して返す。
+
+    ローカル clone の統合前に行うため、未 push の内容は保存されない。
+    """
+    directory = Path(args.snapshots) if args.snapshots else Path(args.out) / SNAPSHOTS_DIR
+    current = Report(generated_at=generated_at, range=bounds, repos=tuple(github_repos))
+    # 書いた直後のファイルは現在の結果そのものなので読まない。読み取り専用では今週の記録も
+    # 他の実行が残したものであり、統合の対象に含める (同じ週の推移は現在の値で上書きされる)。
+    written: Path | None = None
+    if not args.snapshots_read_only:
+        written = write_snapshot(directory, strip_local(current), today)
+        removed = prune_snapshots(directory, today, config.snapshot.keep_weeks)
+        _log(f"snapshot -> {written}" + (f" ({len(removed)} 件を削除)" if removed else ""))
+    load = load_snapshots(directory, exclude=written)
+    for problem in load.problems:
+        _log(f"warning: スナップショットを読み飛ばす: {problem}")
+    if load.snapshots:
+        _log(f"snapshots: {len(load.snapshots)} 件を統合 ({load.snapshots[0].week} .. {load.snapshots[-1].week})")
+    return list(integrate(current, load.snapshots).repos)
 
 
 COMMANDS: Final[dict[str, Callable[[argparse.Namespace], int]]] = {

@@ -123,6 +123,15 @@ class Extract:
 
 
 @dataclass(frozen=True)
+class AheadBehind:
+    """スナップショットから復元した ahead / behind の推移の 1 点。"""
+
+    date: date
+    ahead: int
+    behind: int
+
+
+@dataclass(frozen=True)
 class Item:
     key: str
     branch: str
@@ -138,6 +147,8 @@ class Item:
     pr: PullRequest | None = None
     extract: Extract = field(default_factory=Extract)
     discussion: Discussion | None = None
+    # スナップショット蓄積が有効なときだけ入る。古い順。
+    history: tuple[AheadBehind, ...] = ()
 
     @property
     def period(self) -> DateRange:
@@ -345,6 +356,23 @@ def _discussion_from_dict(data: Any, path: str) -> Discussion | None:
     )
 
 
+def _history_from_dict(data: Any, path: str) -> tuple[AheadBehind, ...]:
+    if data is None:
+        return ()
+    points: list[AheadBehind] = []
+    for i, entry in enumerate(_expect_list(data, path)):
+        entry_path = f"{path}[{i}]"
+        entry_map = _expect_mapping(entry, entry_path)
+        points.append(
+            AheadBehind(
+                date=_expect_date(_get(entry_map, "date", entry_path), f"{entry_path}.date"),
+                ahead=_expect_int(_get(entry_map, "ahead", entry_path), f"{entry_path}.ahead"),
+                behind=_expect_int(_get(entry_map, "behind", entry_path), f"{entry_path}.behind"),
+            )
+        )
+    return tuple(points)
+
+
 def _extract_from_dict(data: Any, path: str) -> Extract:
     if data is None:
         return Extract()
@@ -410,6 +438,7 @@ def _item_from_dict(data: Any, path: str) -> Item:
         pr=None if pr_raw is None else _pr_from_dict(pr_raw, f"{path}.pr"),
         extract=_extract_from_dict(_get(mapping, "extract", path, required=False), f"{path}.extract"),
         discussion=_discussion_from_dict(_get(mapping, "discussion", path, required=False), f"{path}.discussion"),
+        history=_history_from_dict(_get(mapping, "history", path, required=False), f"{path}.history"),
     )
 
 
@@ -565,6 +594,8 @@ def report_to_dict(report: Report) -> dict[str, Any]:
         # 任意フィールドは無いときに書かず、render だけに必要な JSON を小さく保つ。
         if item.discussion is not None:
             data["discussion"] = discussion_dict(item.discussion)
+        if item.history:
+            data["history"] = [{"date": h.date.isoformat(), "ahead": h.ahead, "behind": h.behind} for h in item.history]
         return data
 
     return {
