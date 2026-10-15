@@ -62,6 +62,18 @@ class FlakePinTest(unittest.TestCase):
         self.assertEqual(lock["nodes"]["root"]["inputs"], {"nixpkgs": "nixpkgs"})
 
 
+class ScriptTest(unittest.TestCase):
+    def test_scripts_are_strict_and_executable(self) -> None:
+        scripts = sorted((ROOT / "scripts").glob("*.sh"))
+        self.assertTrue(scripts)
+        for path in scripts:
+            with self.subTest(script=path.name):
+                lines = path.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(lines[0], "#!/usr/bin/env bash")
+                self.assertIn("set -euo pipefail", lines)
+                self.assertTrue(path.stat().st_mode & 0o100, "実行権限がない")
+
+
 class LayoutTest(unittest.TestCase):
     def test_work_directory_is_ignored(self) -> None:
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

@@ -44,6 +44,11 @@ class ConfigTest(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ConfigError):
                 config_from_dict(data)
 
+    def test_repository_config_is_valid(self) -> None:
+        config = load_config(Path(__file__).resolve().parents[1] / "dev-trend.toml")
+        self.assertEqual(config.targets.owners, ("sabas0ba",))
+        self.assertTrue(config.snapshot.enabled)
+
     def test_load_missing_file_uses_defaults(self) -> None:
         self.assertEqual(load_config(Path(".work/does-not-exist.toml")), Config())
         self.assertEqual(load_config(None), Config())
