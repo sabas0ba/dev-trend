@@ -1,0 +1,83 @@
+# レポートの定期生成。collect → prepare → (要約) → render を行い、生成物を main の docs/ に、
+# スナップショットと要約結果を data ブランチにコミットする。
+#
+# 依存する外部 action はコミット SHA で固定する。末尾のコメントに対応する版を記す。
+name: Build report
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # 毎週月曜 00:00 UTC。対象リポジトリ側の更新を取り込む。
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+    inputs:
+      summarize:
+        description: >-
+          要約のエージェント step を実行する。既定では無効。エージェントの接続は
+          docs/spec.md の「エージェントの運用形態」を参照する。
+        type: boolean
+        default: false
+
+# 既定は読み取りのみ。書き込みは build job にだけ与える。
+permissions:
+  contents: read
+
+# 生成物と data ブランチの更新が競合しないよう、同時実行を抑止する。
+concurrency:
+  group: build-report
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          # 検査は push しないため、トークンを作業ツリーに残さない。
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version-file: .python-version
+
+      - name: Run checks
+        run: make check
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version-file: .python-version
+
+      - name: Check out the data branch
+        run: scripts/data-branch.sh checkout .work/data data
+
+      - name: Build report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/build-report.sh
+
+      - name: Summarize
+        # エージェントの接続は利用者が用意する。既定では無効であり、有効化しても
+        # 手段が未設定であることを通知するだけに留める (LLM のキーは本 workflow に置かない)。
+        if: ${{ inputs.summarize }}
+        run: |
+          echo "::notice::要約のエージェント step は未設定です。.work/out/requests/ を入力に、.work/data/summaries/ へ結果を書く手段を用意してください。"
+
+      - name: Commit snapshots and summaries
+        run: scripts/data-branch.sh commit .work/data data "chore: update snapshots and summaries"
+
+      - name: Commit report
+        run: |
+          scripts/data-branch.sh commit . "${GITHUB_REF_NAME}" "chore: regenerate report" docs/index.html docs/report.txt docs/report.md
