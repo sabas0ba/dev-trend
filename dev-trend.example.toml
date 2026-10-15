@@ -1,4 +1,5 @@
-# dev-trend の設定。GitHub Actions の定期生成と手元実行が共有する。
+# dev-trend の設定例。レポートを生成するリポジトリ (利用側) に dev-trend.toml として置き、
+# GitHub Actions と手元実行で共有する。本リポジトリ (ツール側) は実際の対象を持たない。
 # 項目の意味は docs/spec.md の「設定ファイル」を参照する。
 
 [targets]

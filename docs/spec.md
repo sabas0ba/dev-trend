@@ -425,35 +425,62 @@ publish_local = false          # ローカル由来の項目を公開先に含�
 
 ## GitHub Actions と Pages
 
-`build-report.yml` が定期生成を行う。
+本リポジトリ (ツール側) はツール本体と composite action を提供し、実際のレポート生成は別のリポジトリ (利用側、例: `sabas0ba/dev-trend-sabas0ba`) で行う。ツール側には対象の設定、生成物、data ブランチを置かない。週次の bot commit と個人アカウント固有の情報をツールの履歴から分離し、ツール側だけを公開する選択を残すためである。
 
-- 起動条件: main への push、週次の schedule (月曜 00:00 UTC)、手動実行 (workflow_dispatch)
-- job 構成: `test` (`make check`) の成功後に `build` を実行する。`build` は `scripts/data-branch.sh checkout` で data ブランチを `.work/data` に取り出し、`scripts/build-report.sh prepare` で collect と prepare を実行し、エージェント step の後に `scripts/build-report.sh render` で check と render を実行して生成物を `docs/` に配置し、data ブランチと main にそれぞれコミットする。エージェント step を prepare と render の間に置くことで、同じ実行で書かれた要約結果がそのレポートに反映される
-- 権限: 既定は `contents: read`。書き込み権限は `build` job にのみ与える。`test` job は `persist-credentials: false` とする
-- 認証: `github.token` を `GITHUB_TOKEN` として渡す。LLM のキーは置かない
-- `concurrency` で同時実行を抑止する
-- 外部 action は `actions/checkout` と `actions/setup-python` のみで、コミット SHA で固定し、対応する版をコメントに記す
-- エージェント step: `workflow_dispatch` の入力 `summarize` (既定 false) で有効化する。手段は利用者が用意するものとし、未設定のまま有効化すると通知だけを出す
+### ツール側が提供するもの
 
-| 生成物 | 置き場 |
+| 置き場 | 内容 |
 |---|---|
-| HTML レポート | `docs/index.html` (main にコミット) |
-| ASCII、Mermaid | `docs/report.txt`、`docs/report.md` (main にコミット) |
+| `action.yml` | collect、prepare、check、render を実行する composite action。`phase` 入力 (`prepare`、`render`、`all`) で段階を分けて呼べる |
+| `data-branch/action.yml` | data ブランチの checkout と、差分がある場合だけの commit と push |
+| `scripts/build-report.sh`、`scripts/data-branch.sh` | 上記 action の実体。手元でも同じ手順を通せる |
+| `dev-trend.example.toml` | 利用側に `dev-trend.toml` として置く設定の例 |
+
+composite action は runner が本リポジトリ全体を `github.action_path` に取り出すため、private リポジトリでも token を追加せずにツール本体を利用側へ供給できる。前提として、本リポジトリの Settings → Actions → General → Access で同一 owner のリポジトリからの利用を許可する。利用側は本リポジトリをコミット SHA で固定して `uses` に指定する。
+
+### 利用側の構成
+
+- `dev-trend.toml`: 対象と出力の設定
+- workflow: 週次の schedule (月曜 00:00 UTC) と手動実行 (workflow_dispatch) で次を順に行う
+  1. `actions/checkout` (push のため credentials を保持する)
+  2. `sabas0ba/dev-trend/data-branch@<sha>` で data ブランチを `.work/data` に取り出す
+  3. `sabas0ba/dev-trend@<sha>` を `phase: prepare` で実行する (collect と要約依頼の生成)
+  4. エージェント step (任意)。`workflow_dispatch` の入力で有効化し、手段は利用者が用意する。`.work/out/requests/` を入力に `.work/data/summaries/` へ結果を書く
+  5. `sabas0ba/dev-trend@<sha>` を `phase: render` で実行する (要約結果の検証と描画、`docs/` への配置)
+  6. `sabas0ba/dev-trend/data-branch@<sha>` の `commit` で data ブランチと、`docs/index.html`、`docs/report.txt`、`docs/report.md` を自身の branch に commit する
+- 権限: 既定は `contents: read`。書き込みは生成 job にのみ `contents: write` を与える。`concurrency` で同時実行を抑止する
+- 認証: `github.token` を action の `github-token` に渡す (既定)。LLM のキーは置かない
+- 外部 action は `actions/checkout`、`actions/setup-python` (ツール側 action の内部)、本リポジトリの action に限り、すべてコミット SHA で固定して対応する版をコメントに記す
+
+エージェント step を prepare と render の間に置くことで、同じ実行で書かれた要約結果がそのレポートに反映される。要約結果の検証に不適合があっても build は止めず、該当項目は抽出要約のみで描画する。
+
+| 生成物 | 置き場 (利用側) |
+|---|---|
+| HTML レポート | `docs/index.html` |
+| ASCII、Mermaid | `docs/report.txt`、`docs/report.md` |
 | スナップショット、要約結果 | data ブランチの `snapshots/`、`summaries/` |
 
-data ブランチは初回の実行で履歴を持たない branch として自動作成される。`docs/` への commit は `GITHUB_TOKEN` で行うため、他の workflow を起動しない (GitHub の仕様)。
+data ブランチは初回の実行で履歴を持たない branch として自動作成される。`docs/` への commit は `GITHUB_TOKEN` で行うため、他の workflow を起動しない (GitHub の仕様)。`data-branch.sh commit` は checkout 中の branch と push 先が一致しない場合に停止する。
 
-手元で data ブランチを参照する場合は、worktree として取り出して読み取り専用で使う。
+### 手元実行
+
+利用側リポジトリで、ツール側の clone にある script を呼ぶ。入出力のパスは cwd からの相対で解釈される。
 
 ```bash
-git fetch origin data && git worktree add .work/data data
+git fetch origin data && git worktree add .work/data data   # data ブランチを読む場合
+<dev-trend の clone>/scripts/build-report.sh                  # 全段階。prepare / render で分割できる
+```
+
+ツール側だけで動作を確認する場合は `make run` を使う。
+
+```bash
 make run ARGS="--out .work/out collect --snapshots .work/data/snapshots --snapshots-read-only"
 make run ARGS="--out .work/out render --summaries .work/data/summaries"
 ```
 
-手元で workflow と同じ手順を通す場合は `scripts/build-report.sh` を使う (`CONFIG`、`OUT_DIR`、`DATA_DIR` で入出力を変えられる)。引数なしで全段階を実行し、`prepare` または `render` で前半と後半だけを実行できる。
+### Pages
 
-Pages の公開は `docs/` を Source とする (Settings → Pages → Deploy from a branch、`main` の `/docs`)。本リポジトリは private であり、private リポジトリの Pages 公開には GitHub Pro 以上の plan を要する。公開の有効化または public 化は利用者が判断する。workflow は Pages の設定を変更しない。
+利用側で `docs/` を Source とする (Settings → Pages → Deploy from a branch、既定 branch の `/docs`)。private リポジトリの Pages 公開には GitHub Pro 以上の plan を要する。公開の有効化または public 化は利用者が判断する。workflow は Pages の設定を変更しない。
 
 ## セキュリティ上の留意点
 

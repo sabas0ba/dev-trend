@@ -16,12 +16,16 @@
 #
 # GitHub Actions と手元で同じ手順を使うため script にまとめる。要約結果の検証に不適合が
 # あっても、抽出要約だけで描画できるため build は止めない。
+#
+# 入出力のパスは利用側リポジトリ (cwd) からの相対で解釈し、ツール本体は本 script の位置から
+# 探す。composite action として別リポジトリから呼ばれても同じ手順で動く。
 set -euo pipefail
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out_dir="${OUT_DIR:-.work/out}"
 data_dir="${DATA_DIR:-.work/data}"
 config="${CONFIG:-dev-trend.toml}"
-export PYTHONPATH=src
+export PYTHONPATH="$script_dir/../src"
 
 devtrend() {
   python3 -m devtrend --config "$config" --out "$out_dir" "$@"

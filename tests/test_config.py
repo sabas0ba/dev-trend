@@ -44,8 +44,9 @@ class ConfigTest(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ConfigError):
                 config_from_dict(data)
 
-    def test_repository_config_is_valid(self) -> None:
-        config = load_config(Path(__file__).resolve().parents[1] / "dev-trend.toml")
+    def test_example_config_is_valid(self) -> None:
+        # 利用側に配布する例が、現在のスキーマで読めることを担保する。
+        config = load_config(Path(__file__).resolve().parents[1] / "dev-trend.example.toml")
         self.assertEqual(config.targets.owners, ("sabas0ba",))
         self.assertTrue(config.snapshot.enabled)
 

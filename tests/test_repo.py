@@ -22,6 +22,11 @@ def workflow_files() -> list[Path]:
     return sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 
+def action_files() -> list[Path]:
+    # 利用側から呼ばれる composite action。直下と 1 階層下の action.yml を対象にする。
+    return sorted([ROOT / "action.yml", *ROOT.glob("*/action.yml")])
+
+
 class PythonVersionTest(unittest.TestCase):
     def test_python_version_file_is_exact_patch(self) -> None:
         version = (ROOT / ".python-version").read_text(encoding="utf-8")
@@ -37,13 +42,30 @@ class PythonVersionTest(unittest.TestCase):
                 self.assertNotIn("python-version:", text)
                 self.assertIn("python-version-file: .python-version", text)
 
+    def test_actions_use_python_version_file(self) -> None:
+        # composite action は利用側リポジトリで動くため、ツール側のファイルを action_path 経由で参照する。
+        for path in action_files():
+            text = path.read_text(encoding="utf-8")
+            if "actions/setup-python@" not in text:
+                continue
+            with self.subTest(action=path.relative_to(ROOT)):
+                self.assertNotIn("python-version:", text)
+                self.assertIn("python-version-file: ${{ github.action_path }}/.python-version", text)
+
 
 class ActionPinTest(unittest.TestCase):
     def test_workflows_exist(self) -> None:
         self.assertTrue(workflow_files())
 
+    def test_composite_actions_exist(self) -> None:
+        names = [str(p.relative_to(ROOT)) for p in action_files()]
+        self.assertEqual(names, ["action.yml", "data-branch/action.yml"])
+        for path in action_files():
+            with self.subTest(action=path.name):
+                self.assertIn("using: composite", path.read_text(encoding="utf-8"))
+
     def test_every_action_is_pinned_to_commit_sha(self) -> None:
-        for path in workflow_files():
+        for path in [*workflow_files(), *action_files()]:
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
                 if not ANY_USES.match(line):
                     continue

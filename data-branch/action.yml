@@ -1,0 +1,49 @@
+# data ブランチ (スナップショットと要約結果の置き場) を worktree として取り出し、更新する
+# composite action。scripts/data-branch.sh の薄い wrapper であり、判断は script 側に置く。
+name: dev-trend data branch
+description: data ブランチの checkout と、差分がある場合だけの commit と push
+
+inputs:
+  command:
+    description: checkout または commit
+    required: true
+  dir:
+    description: worktree のディレクトリ。commit では "." で利用側リポジトリ自体を対象にできる
+    default: .work/data
+  branch:
+    description: 対象の branch
+    default: data
+  message:
+    description: commit メッセージ (commit のみ)
+    default: "chore: update snapshots and summaries"
+  pathspec:
+    description: commit 対象を限定する pathspec (空白区切り、commit のみ)。空なら全差分
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Run data-branch.sh
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        DIR: ${{ inputs.dir }}
+        BRANCH: ${{ inputs.branch }}
+        MESSAGE: ${{ inputs.message }}
+        PATHSPEC: ${{ inputs.pathspec }}
+      run: |
+        script="$GITHUB_ACTION_PATH/../scripts/data-branch.sh"
+        case "$COMMAND" in
+          checkout)
+            "$script" checkout "$DIR" "$BRANCH"
+            ;;
+          commit)
+            # pathspec は空白区切りの入力を配列に分ける。空なら引数を渡さない。
+            read -r -a paths <<<"$PATHSPEC"
+            "$script" commit "$DIR" "$BRANCH" "$MESSAGE" "${paths[@]}"
+            ;;
+          *)
+            echo "command は checkout または commit" >&2
+            exit 2
+            ;;
+        esac
