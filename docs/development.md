@@ -6,10 +6,12 @@
 
 ```
 .python-version          Python の版 (開発シェルと CI の単一情報源)
+dev-trend.toml           定期生成と手元実行が共有する設定
 flake.nix                開発シェルと nix flake check の定義。入力は rev 固定
 flake.lock               入力の解決結果
 .envrc                   direnv の設定
 Makefile                 操作の入口
+scripts/                 workflow が呼ぶ shell script (data ブランチの操作、生成手順)
 src/devtrend/            CLI、collector、prepare、renderer
 tests/                   単体テストと fixture
 docs/                    本ドキュメントと生成レポート (GitHub Pages)
@@ -47,7 +49,7 @@ nix flake check        # make check をサンドボックス内で再実行す�
 
 `ci.yml` は push (main) と pull request で `make check` を実行する。ランナーに Nix は導入せず、`actions/setup-python` が `.python-version` の版を用意する。手元と CI で同じ target を使い、検査内容を分けない。
 
-定期生成の workflow と Pages の公開は実装段階 7 で追加する ([仕様](spec.md#github-actions-と-pages))。
+`build-report.yml` は定期生成を行う ([仕様](spec.md#github-actions-と-pages))。判断を伴う処理は `scripts/` の shell script (shellcheck の対象) に置き、workflow は呼び出しに留める。
 
 ## コーディング規約
 
@@ -55,7 +57,7 @@ nix flake check        # make check をサンドボックス内で再実行す�
 - 型ヒントを付け、`dataclass` でデータ構造を表す。ネットワークとファイルシステムへのアクセスは境界の関数に閉じ込め、変換と描画は純粋関数として単体テストの対象にする
 - コメントと docstring: 実装内容ではなく、その選択の理由を記述する。日本語で記述し、比喩、誇張、絵文字を用いない
 - Nix: `nixfmt` (RFC 166 スタイル) で整形する
-- シェル: bash または POSIX sh。先頭に `set -euo pipefail` (sh では `set -eu`) を記述し、`shellcheck` を通し、`shfmt --indent 2 --case-indent` で整形する
+- シェル: bash。先頭に `set -euo pipefail` を記述し、`shellcheck` (`make lint` に含む) を通し、`shfmt --indent 2 --case-indent` (`make fmt`) で整形する
 - Markdown: 固定幅で hard wrap せず、段落と項目の境界だけで改行する
 
 ## テスト方針
@@ -113,7 +115,7 @@ HTML の見た目の変更は、生成した `report.html` を browser で明暗
 | 4 | prepare と要約結果の検証、取り込み | 完了 |
 | 5 | collector (ローカル clone) と両ソースの統合 | 完了 |
 | 6 | スナップショット蓄積 | 完了 |
-| 7 | 定期生成の workflow と Pages 公開 | 未着手 |
+| 7 | 定期生成の workflow と Pages 公開 | 完了 |
 
 2 を 3 より先に置くのは、出力の形を先に固定して利用者の確認を得るためである。
 

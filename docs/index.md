@@ -26,4 +26,4 @@ collect ──> data.json ──> prepare ──> 依頼バンドル ──> [�
 
 ## 状態
 
-実装段階 6 (スナップショット蓄積) まで完了。collect (GitHub API とローカル clone、スナップショットの統合)、prepare、外部エージェントによる要約、check、render の一連の流れが手元で完結する。定期生成と Pages は段階 7 で追加する。段階の定義は [開発](development.md#実装の進め方) を参照する。
+実装段階 7 まですべて完了。collect (GitHub API とローカル clone、スナップショットの統合)、prepare、外部エージェントによる要約、check、render の一連の流れが手元で完結し、GitHub Actions が週次でレポート (`index.html`、`report.txt`、`report.md`) を生成する。段階の定義は [開発](development.md#実装の進め方) を参照する。

@@ -425,20 +425,35 @@ publish_local = false          # ローカル由来の項目を公開先に含�
 
 ## GitHub Actions と Pages
 
-- 起動条件: main への push、週次の schedule、手動実行 (workflow_dispatch)
-- job 構成: `test` の成功後に `build` (collect、prepare、render、コミット) を実行する
+`build-report.yml` が定期生成を行う。
+
+- 起動条件: main への push、週次の schedule (月曜 00:00 UTC)、手動実行 (workflow_dispatch)
+- job 構成: `test` (`make check`) の成功後に `build` を実行する。`build` は `scripts/data-branch.sh checkout` で data ブランチを `.work/data` に取り出し、`scripts/build-report.sh` で collect、prepare、check、render を実行して生成物を `docs/` に配置し、data ブランチと main にそれぞれコミットする
 - 権限: 既定は `contents: read`。書き込み権限は `build` job にのみ与える。`test` job は `persist-credentials: false` とする
-- 認証: `github.token` を `GITHUB_TOKEN` として渡す
+- 認証: `github.token` を `GITHUB_TOKEN` として渡す。LLM のキーは置かない
 - `concurrency` で同時実行を抑止する
-- 外部 action はコミット SHA で固定し、対応する版をコメントに記す
+- 外部 action は `actions/checkout` と `actions/setup-python` のみで、コミット SHA で固定し、対応する版をコメントに記す
+- エージェント step: `workflow_dispatch` の入力 `summarize` (既定 false) で有効化する。手段は利用者が用意するものとし、未設定のまま有効化すると通知だけを出す
 
 | 生成物 | 置き場 |
 |---|---|
 | HTML レポート | `docs/index.html` (main にコミット) |
-| ASCII、Mermaid | `docs/` 配下のテキストと Markdown |
-| スナップショット、要約結果 | data ブランチ |
+| ASCII、Mermaid | `docs/report.txt`、`docs/report.md` (main にコミット) |
+| スナップショット、要約結果 | data ブランチの `snapshots/`、`summaries/` |
 
-Pages の公開は `docs/` を Source とする。本リポジトリは private であり、private リポジトリの Pages 公開には GitHub Pro 以上の plan を要する。公開の有効化または public 化は利用者が判断する。
+data ブランチは初回の実行で履歴を持たない branch として自動作成される。`docs/` への commit は `GITHUB_TOKEN` で行うため、他の workflow を起動しない (GitHub の仕様)。
+
+手元で data ブランチを参照する場合は、worktree として取り出して読み取り専用で使う。
+
+```bash
+git fetch origin data && git worktree add .work/data data
+make run ARGS="--out .work/out collect --snapshots .work/data/snapshots --snapshots-read-only"
+make run ARGS="--out .work/out render --summaries .work/data/summaries"
+```
+
+手元で workflow と同じ手順を通す場合は `scripts/build-report.sh` を使う (`CONFIG`、`OUT_DIR`、`DATA_DIR` で入出力を変えられる)。
+
+Pages の公開は `docs/` を Source とする (Settings → Pages → Deploy from a branch、`main` の `/docs`)。本リポジトリは private であり、private リポジトリの Pages 公開には GitHub Pro 以上の plan を要する。公開の有効化または public 化は利用者が判断する。workflow は Pages の設定を変更しない。
 
 ## セキュリティ上の留意点
 
