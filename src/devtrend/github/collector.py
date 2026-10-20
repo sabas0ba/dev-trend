@@ -373,9 +373,10 @@ def _pr_item(ctx: _Context, data: Mapping[str, Any]) -> Item | None:
 
     ahead = behind = None
     if state is State.OPEN:
-        compare, _ = _paged_object(ctx, f"{ctx.repo_path}/compare/{_ref_path(_str(base, 'ref'))}...{head_sha}", "commits")
-        ahead = _int(compare, "ahead_by", 0)
-        behind = _int(compare, "behind_by", 0)
+        compare = _compare(ctx, _ref_path(_str(base, "ref")), head_sha)
+        if compare is not None:
+            ahead = _int(compare[0], "ahead_by", 0)
+            behind = _int(compare[0], "behind_by", 0)
 
     discussion, comment_count, decision = _discussion(ctx, number, body)
     pr = PullRequest(
@@ -422,11 +423,26 @@ def _pull_requests(ctx: _Context) -> list[Item]:
     return items
 
 
+def _compare(ctx: _Context, base_path: str, head_path: str) -> tuple[Mapping[str, Any], list[Any]] | None:
+    """compare の結果と commits の配列。共通の祖先が無い (orphan branch) 場合は None。
+
+    gh-pages のように default branch と履歴を共有しない branch では API が 404 を返す。
+    default branch 上の開発ではないため、項目として扱わずに読み飛ばす。
+    """
+    try:
+        # 250 コミットを超える差分は page 分割されるため、commits を最後まで集める。
+        return _paged_object(ctx, f"{ctx.repo_path}/compare/{base_path}...{head_path}", "commits")
+    except GitHubError as error:
+        if error.status == 404:
+            return None
+        raise
+
+
 def _branch_item(ctx: _Context, default_branch: str, name: str, head_sha: str) -> Item | None:
-    # 250 コミットを超える差分は page 分割されるため、commits を最後まで集める。
-    compare, raw_entries = _paged_object(
-        ctx, f"{ctx.repo_path}/compare/{_ref_path(default_branch)}...{_ref_path(name)}", "commits"
-    )
+    compare_result = _compare(ctx, _ref_path(default_branch), _ref_path(name))
+    if compare_result is None:
+        return None
+    compare, raw_entries = compare_result
     raw = _raw_commits(raw_entries)
     if not raw:
         return None

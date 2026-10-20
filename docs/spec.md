@@ -35,11 +35,11 @@ REST API (`api.github.com`、API version 2022-11-28) を標準ライブラリの
 | PR 一覧 | `GET /repos/{o}/{r}/pulls?state=all&sort=updated&direction=desc` | `updated_at` が期間の開始より前になった時点で打ち切る |
 | PR のコミット | `GET /repos/{o}/{r}/pulls/{n}/commits` | squash merge 後も PR 側のコミットを使う |
 | コミット詳細 | `GET /repos/{o}/{r}/commits/{sha}` | 増減行数と変更ファイル (抽出要約の `top_paths` に使う)。300 ファイルを超える場合は `files` の page を最後まで辿る。同じ SHA は 1 回だけ取得する |
-| open PR の ahead/behind | `GET /repos/{o}/{r}/compare/{base}...{head_sha}` | merged / closed では取得しない (`null`) |
+| open PR の ahead/behind | `GET /repos/{o}/{r}/compare/{base}...{head_sha}` | merged / closed では取得しない (`null`)。共通の祖先が無く 404 になる場合も `null` |
 | 議論 | `GET /repos/{o}/{r}/issues/{n}/comments`、`GET /repos/{o}/{r}/pulls/{n}/comments`、`GET /repos/{o}/{r}/pulls/{n}/reviews` | 本文は `discussion` に保存する |
 | 紐づく Issue | `GET /repos/{o}/{r}/issues/{number}` | PR 本文の closing keyword (`closes #12` 等) から番号を読む。PR を指す番号は除く |
 | branch 一覧 | `GET /repos/{o}/{r}/branches` | default branch と、取得した PR の head ref と同名の branch は除く |
-| branch のコミット | `GET /repos/{o}/{r}/compare/{default}...{branch}` | merge-base 以降のコミットと ahead/behind。250 コミットを超える場合は `commits` の page を最後まで辿る。branch 名は `/` を除いて percent-encode する |
+| branch のコミット | `GET /repos/{o}/{r}/compare/{default}...{branch}` | merge-base 以降のコミットと ahead/behind。250 コミットを超える場合は `commits` の page を最後まで辿る。branch 名は `/` を除いて percent-encode する。default branch と共通の祖先を持たない orphan branch (`gh-pages` 等) は compare が 404 になるため項目にしない |
 
 REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接取得できないため、次の近似を使う。
 

@@ -289,6 +289,12 @@
         "commit": {
           "sha": "0000000000000000000000000000000000003001"
         }
+      },
+      {
+        "name": "gh-pages",
+        "commit": {
+          "sha": "0000000000000000000000000000000000008001"
+        }
       }
     ]
   },
@@ -531,5 +537,12 @@
   },
   "https://api.github.com/repos/sample-user/empty/branches?per_page=100": {
     "body": []
+  },
+  "https://api.github.com/repos/sample-user/texloom/compare/main...gh-pages?per_page=100": {
+    "status": 404,
+    "body": {
+      "message": "No common ancestor between main and gh-pages.",
+      "documentation_url": "https://docs.github.com/rest/commits/commits#compare-two-commits"
+    }
   }
 }

@@ -206,6 +206,12 @@ class CollectorTest(ExpectedFileMixin):
         self.assertEqual(_ref_path("topic#1 x"), "topic%231%20x")
         self.assertEqual(_ref_path("日本語"), "%E6%97%A5%E6%9C%AC%E8%AA%9E")
 
+    def test_orphan_branch_without_common_ancestor_is_skipped(self) -> None:
+        # gh-pages のような orphan branch は compare が 404 を返す。収集を止めず、項目にもしない。
+        repo = collect_repo(self.client, "sample-user/texloom", self.options)
+        self.assertNotIn("gh-pages", [i.branch for i in repo.items])
+        self.assertTrue(any("/compare/main...gh-pages" in url for url in self.transport.urls()))
+
     def test_empty_repository_yields_empty_repo(self) -> None:
         repo = collect_repo(self.client, "sample-user/empty", self.options)
         self.assertEqual(repo.items, ())
