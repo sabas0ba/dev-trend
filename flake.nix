@@ -83,6 +83,7 @@
                   (pythonFor pkgs)
                   pkgs.gnumake
                   pkgs.git
+                  pkgs.shellcheck
                 ];
               }
               ''

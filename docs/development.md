@@ -6,14 +6,18 @@
 
 ```
 .python-version          Python の版 (開発シェルと CI の単一情報源)
+dev-trend.example.toml   利用側リポジトリに置く設定の例
+action.yml               利用側から呼ぶ composite action (collect、prepare、check、render)
+data-branch/action.yml   data ブランチを操作する composite action
 flake.nix                開発シェルと nix flake check の定義。入力は rev 固定
 flake.lock               入力の解決結果
 .envrc                   direnv の設定
 Makefile                 操作の入口
+scripts/                 action の実体となる shell script (生成手順、data ブランチの操作)
 src/devtrend/            CLI、collector、prepare、renderer
 tests/                   単体テストと fixture
-docs/                    本ドキュメントと生成レポート (GitHub Pages)
-.github/workflows/       CI と定期生成
+docs/                    本ドキュメント
+.github/workflows/       CI
 AGENTS.md                coding agent 向けのリポジトリ固有指示
 CLAUDE.md                AGENTS.md を参照する Claude Code 互換入口
 .work/                   一時ファイルと手元実行の出力 (git ignore 対象)
@@ -47,7 +51,7 @@ nix flake check        # make check をサンドボックス内で再実行す�
 
 `ci.yml` は push (main) と pull request で `make check` を実行する。ランナーに Nix は導入せず、`actions/setup-python` が `.python-version` の版を用意する。手元と CI で同じ target を使い、検査内容を分けない。
 
-定期生成の workflow と Pages の公開は実装段階 7 で追加する ([仕様](spec.md#github-actions-と-pages))。
+定期生成はツール側では行わず、利用側リポジトリの workflow が本リポジトリの composite action (`action.yml`、`data-branch/action.yml`) を SHA 固定で呼ぶ ([仕様](spec.md#github-actions-と-pages))。判断を伴う処理は `scripts/` の shell script (shellcheck の対象) に置き、action と workflow は呼び出しに留める。action 内の `actions/setup-python` も SHA で固定し、`.python-version` を `github.action_path` 経由で参照する。
 
 ## コーディング規約
 
@@ -55,7 +59,7 @@ nix flake check        # make check をサンドボックス内で再実行す�
 - 型ヒントを付け、`dataclass` でデータ構造を表す。ネットワークとファイルシステムへのアクセスは境界の関数に閉じ込め、変換と描画は純粋関数として単体テストの対象にする
 - コメントと docstring: 実装内容ではなく、その選択の理由を記述する。日本語で記述し、比喩、誇張、絵文字を用いない
 - Nix: `nixfmt` (RFC 166 スタイル) で整形する
-- シェル: bash または POSIX sh。先頭に `set -euo pipefail` (sh では `set -eu`) を記述し、`shellcheck` を通し、`shfmt --indent 2 --case-indent` で整形する
+- シェル: bash。先頭に `set -euo pipefail` を記述し、`shellcheck` (`make lint` に含む) を通し、`shfmt --indent 2 --case-indent` (`make fmt`) で整形する
 - Markdown: 固定幅で hard wrap せず、段落と項目の境界だけで改行する
 
 ## テスト方針
@@ -113,7 +117,7 @@ HTML の見た目の変更は、生成した `report.html` を browser で明暗
 | 4 | prepare と要約結果の検証、取り込み | 完了 |
 | 5 | collector (ローカル clone) と両ソースの統合 | 完了 |
 | 6 | スナップショット蓄積 | 完了 |
-| 7 | 定期生成の workflow と Pages 公開 | 未着手 |
+| 7 | 定期生成: composite action の提供と利用側 workflow (生成物と data ブランチは利用側に置く) | 完了 |
 
 2 を 3 より先に置くのは、出力の形を先に固定して利用者の確認を得るためである。
 

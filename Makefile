@@ -14,16 +14,17 @@ export PYTHONPATH := src
 help: ## 利用可能な操作の一覧
 	@printf '%s\n' \
 	  'make check   全検査 (lint と test)。CI と同一' \
-	  'make lint    byte compile による構文検査' \
+	  'make lint    byte compile と shellcheck' \
 	  'make test    単体テスト' \
 	  'make run ARGS="..."   CLI を実行する (例: ARGS="collect --help")' \
-	  'make fmt     Nix ファイルの整形 (開発シェル内)' \
+	  'make fmt     Nix と shell script の整形 (開発シェル内)' \
 	  'make clean   生成物と一時ファイルの削除'
 
 check: lint test ## 全検査 (CI と同一)
 
-lint: ## byte compile による構文検査
+lint: ## byte compile と shell script の静的検査
 	$(PYTHON) -m compileall -q src tests
+	shellcheck scripts/*.sh
 
 test: ## 単体テスト
 	$(PYTHON) -m unittest discover -t . -s tests -p 'test_*.py'
@@ -31,8 +32,9 @@ test: ## 単体テスト
 run: ## CLI を実行する
 	$(PYTHON) -m devtrend $(ARGS)
 
-fmt: ## Nix ファイルの整形
+fmt: ## Nix と shell script の整形
 	nixfmt flake.nix
+	shfmt --write --indent 2 --case-indent scripts/*.sh
 
 clean: ## 生成物と一時ファイルの削除
 	rm -rf .work/out

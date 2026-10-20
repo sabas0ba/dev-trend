@@ -1,0 +1,45 @@
+# dev-trend をレポート生成側のリポジトリから呼ぶ composite action。
+#
+# 利用側は本リポジトリをコミット SHA で固定して uses に指定する。runner が本リポジトリ全体を
+# github.action_path に取り出すため、private リポジトリでも token の追加なしにツール本体を
+# 利用側へ供給できる (本リポジトリの Actions の Access 設定で同一 owner からの利用を許可する)。
+#
+# 要約のエージェント step を prepare と render の間に置けるよう、phase で段階を分けて呼べる。
+name: dev-trend
+description: GitHub リポジトリ群の開発トレンドを収集し、レポートを生成する
+
+inputs:
+  phase:
+    description: 実行する段階。prepare (collect と要約依頼の生成)、render (検証と描画)、all
+    default: all
+  config:
+    description: 設定ファイル (利用側リポジトリからの相対パス)
+    default: dev-trend.toml
+  out-dir:
+    description: 作業ディレクトリ
+    default: .work/out
+  data-dir:
+    description: data ブランチの checkout。snapshots/ と summaries/ を持つ
+    default: .work/data
+  github-token:
+    description: GitHub API の認証。利用側の github.token を既定とする
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      with:
+        # 版はツール側の .python-version を単一情報源とする。
+        python-version-file: ${{ github.action_path }}/.python-version
+
+    - name: Build report
+      shell: bash
+      env:
+        CONFIG: ${{ inputs.config }}
+        OUT_DIR: ${{ inputs.out-dir }}
+        DATA_DIR: ${{ inputs.data-dir }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PHASE: ${{ inputs.phase }}
+      run: '"$GITHUB_ACTION_PATH/scripts/build-report.sh" "$PHASE"'

@@ -141,6 +141,9 @@ class CollectCommandTest(unittest.TestCase):
         work_dir.mkdir(exist_ok=True)
         self._tmp = tempfile.TemporaryDirectory(dir=work_dir)
         self.out = Path(self._tmp.name)
+        # リポジトリ直下の dev-trend.toml (実運用の対象設定) を読まないよう、空の設定を明示する。
+        self.empty_config = self.out / "empty.toml"
+        self.empty_config.write_text("", encoding="utf-8")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -153,6 +156,8 @@ class CollectCommandTest(unittest.TestCase):
 
         transport = transport or RecordedTransport.from_fixture("texloom.json")
         factory = lambda token: GitHubClient(token=token, transport=transport, sleep=lambda _s: None)  # noqa: E731
+        if "--config" not in argv:
+            argv = ["--config", str(self.empty_config), *argv]
         args = cli.build_parser().parse_args(["--out", str(self.out), *argv])
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):

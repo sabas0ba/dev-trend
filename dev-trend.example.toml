@@ -1,0 +1,20 @@
+# dev-trend の設定例。レポートを生成するリポジトリ (利用側) に dev-trend.toml として置き、
+# GitHub Actions と手元実行で共有する。本リポジトリ (ツール側) は実際の対象を持たない。
+# 項目の意味は docs/spec.md の「設定ファイル」を参照する。
+
+[targets]
+owners = ["sabas0ba"]
+
+[range]
+weeks = 8
+
+[snapshot]
+enabled = true
+keep_weeks = 52
+
+[summary]
+language = "ja"
+max_chars = 200
+
+[output]
+formats = ["html", "ascii", "mermaid"]
