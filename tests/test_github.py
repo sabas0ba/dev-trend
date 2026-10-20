@@ -236,9 +236,9 @@ class UnrelatedHistoryTest(unittest.TestCase):
     ROOT = "https://api.github.com/repos/example/project"
     COMPARE = f"{ROOT}/compare/main...archive/history?per_page=100"
 
-    def _collect(self, transport, warnings=None):
+    def _collect(self, transport, warnings=None, excluded_keys=None):
         return collect_repo(
-            _client(transport), "example/project", CollectOptions(range=RANGE), warnings=warnings
+            _client(transport), "example/project", CollectOptions(range=RANGE), warnings=warnings, excluded_keys=excluded_keys
         )
 
     def test_skips_only_unrelated_branch_and_keeps_weekly_counts(self) -> None:
@@ -256,9 +256,24 @@ class UnrelatedHistoryTest(unittest.TestCase):
         self.assertNotIn("secret-token", warnings[0])
         self.assertNotIn("https://", warnings[0])
 
+    def test_excluded_keys_accumulate_across_repositories(self) -> None:
+        transport = unrelated_history_transport()
+        transport.recording.update({
+            url.replace("/example/project", "/example/second"): response
+            for url, response in list(transport.recording.items())
+        })
+        excluded: set[str] = set()
+        for repo_id in ("example/project", "example/second"):
+            collect_repo(_client(transport), repo_id, CollectOptions(range=RANGE), excluded_keys=excluded)
+        self.assertEqual(excluded, {
+            "example/project/branch-archive-2Fhistory",
+            "example/second/branch-archive-2Fhistory",
+        })
+
     def test_keeps_open_pr_with_unknown_counts_and_discussion(self) -> None:
         warnings: list[str] = []
-        repo = self._collect(unrelated_history_transport(open_pr=True), warnings)
+        excluded: set[str] = set()
+        repo = self._collect(unrelated_history_transport(open_pr=True), warnings, excluded)
         self.assertEqual(len(repo.items), 1)
         item = repo.items[0]
         self.assertEqual(item.state, State.OPEN)
@@ -272,6 +287,7 @@ class UnrelatedHistoryTest(unittest.TestCase):
         self.assertEqual(len(warnings), 2)
         self.assertIn("PR #1", warnings[0])
         self.assertIn("ahead/behind", warnings[0])
+        self.assertEqual(excluded, {"example/project/branch-archive-2Fhistory"})
 
     def test_other_compare_errors_are_not_hidden(self) -> None:
         cases = [

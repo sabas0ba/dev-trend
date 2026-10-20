@@ -41,7 +41,7 @@ REST API (`api.github.com`、API version 2022-11-28) を標準ライブラリの
 | branch 一覧 | `GET /repos/{o}/{r}/branches` | default branch と、取得した PR の head ref と同名の branch は除く |
 | branch のコミット | `GET /repos/{o}/{r}/compare/{default}...{branch}` | merge-base 以降のコミットと ahead/behind。250 コミットを超える場合は `commits` の page を最後まで辿る。branch 名は `/` を除いて percent-encode する |
 
-compare が HTTP 404 と `No common ancestor between ...` を返す場合は、共通祖先がない履歴として扱う。PR のない branch は merge-base を定義できないため警告して今回の収集から省略し、他の branch / PR と週次コミット数の収集を続ける。open PR はコミットと議論を別 endpoint で取得できるため項目を残し、`ahead` / `behind` を `null` にして警告する。警告は標準エラー出力に書き、正規化 JSON には含めない。通常の 404、認証・権限・rate limit のエラー、再試行後のサーバーエラーは失敗として扱い、黙って省略しない。
+compare が HTTP 404 と `No common ancestor between ...` を返す場合は、共通祖先がない履歴として扱う。PR のない branch は merge-base を定義できないため警告して今回の収集から省略し、他の branch / PR と週次コミット数の収集を続ける。この実行では、その branch の key をスナップショットからの復元対象からも除く。除外情報は実行内だけで保持し、除外のために既存のスナップショットを書き換えない。open PR はコミットと議論を別 endpoint で取得できるため項目を残し、`ahead` / `behind` を `null` にして警告する。警告は標準エラー出力に書き、正規化 JSON には含めない。通常の 404、認証・権限・rate limit のエラー、再試行後のサーバーエラーは失敗として扱い、黙って省略しない。
 
 REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接取得できないため、次の近似を使う。
 

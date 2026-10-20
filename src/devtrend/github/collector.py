@@ -65,6 +65,7 @@ class _Context:
     name: str
     options: CollectOptions
     warnings: list[str]
+    excluded_keys: set[str]
     details: dict[str, _CommitDetail] = field(default_factory=dict)
 
     @property
@@ -439,11 +440,13 @@ def _pull_requests(ctx: _Context) -> list[Item]:
 
 
 def _branch_item(ctx: _Context, default_branch: str, name: str, head_sha: str) -> Item | None:
+    key = f"{ctx.repo_id}/{branch_key_segment(name)}"
     # 250 コミットを超える差分は page 分割されるため、commits を最後まで集める。
     comparison = _compare(ctx, default_branch, name)
     if comparison is None:
         # merge-base が無い履歴を通常の開発 branch として数えず、他の項目の収集は続ける。
         ctx.warnings.append(f"{ctx.repo_id}: branch {name!r} は {default_branch!r} と共通祖先がないため省略する")
+        ctx.excluded_keys.add(key)
         return None
     compare, raw_entries = comparison
     raw = _raw_commits(raw_entries)
@@ -455,7 +458,7 @@ def _branch_item(ctx: _Context, default_branch: str, name: str, head_sha: str) -
         return None
     commits = _commits_with_details(ctx, raw)
     return Item(
-        key=f"{ctx.repo_id}/{branch_key_segment(name)}",
+        key=key,
         branch=name,
         sources=("github",),
         state=State.BRANCH,
@@ -492,11 +495,19 @@ def collect_repo(
     options: CollectOptions,
     *,
     warnings: list[str] | None = None,
+    excluded_keys: set[str] | None = None,
 ) -> Repo:
     owner, _, name = repo_id.partition("/")
     if not owner or not name or "/" in name:
         raise CollectError(f"リポジトリは owner/name 形式で指定する: {repo_id!r}")
-    ctx = _Context(client=client, owner=owner, name=name, options=options, warnings=warnings if warnings is not None else [])
+    ctx = _Context(
+        client=client,
+        owner=owner,
+        name=name,
+        options=options,
+        warnings=warnings if warnings is not None else [],
+        excluded_keys=excluded_keys if excluded_keys is not None else set(),
+    )
 
     info = _mapping(client.get(ctx.repo_path), "repo")
     if info.get("private"):

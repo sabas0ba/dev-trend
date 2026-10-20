@@ -105,13 +105,14 @@ def load_snapshots(directory: Path, exclude: Path | None = None) -> SnapshotLoad
     return SnapshotLoad(snapshots=snapshots, problems=problems)
 
 
-def integrate(report: Report, snapshots: list[Snapshot]) -> Report:
+def integrate(report: Report, snapshots: list[Snapshot], *, excluded_keys: frozenset[str] = frozenset()) -> Report:
     """過去のスナップショットを現在の収集結果に統合する。
 
     - 現在の結果に無い項目 (PR を経ずに消えた branch など) は、最新のスナップショットの内容で
       補い、期間が対象期間に重なるものだけ残す
     - ahead / behind の推移は、各スナップショットの値を古い順に並べ、現在の値を末尾に置く
     - 週次コミット数は現在の結果を優先し、無い週をスナップショットで補う
+    - 今回の収集で明示的に除外された key は、消えた branch と区別して復元しない
     対象から外れたリポジトリ (スナップショットにしか無いもの) は加えない。
     """
     if not snapshots:
@@ -129,7 +130,7 @@ def integrate(report: Report, snapshots: list[Snapshot]) -> Report:
         recovered: dict[str, Item] = {}
         for _week, old in past:
             for item in old.items:
-                if item.key not in current_keys and item.period.overlaps(report.range):
+                if item.key not in current_keys and item.key not in excluded_keys and item.period.overlaps(report.range):
                     recovered[item.key] = item
         for key, item in recovered.items():
             items.append(replace(item, history=_history(key, past)))

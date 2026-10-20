@@ -114,6 +114,27 @@ class IntegrateTest(unittest.TestCase):
         self.assertEqual((item.ahead, item.behind), (3, 9))
         self.assertEqual([h.behind for h in item.history], [5, 9])
 
+    def test_excluded_keys_are_repo_scoped_and_do_not_mutate_history(self) -> None:
+        template = next(i for i in self.current.repos[0].items if i.state is State.BRANCH)
+        first = replace(template, key="example/first/branch-feature", branch="feature")
+        second = replace(template, key="example/second/branch-feature", branch="feature")
+        repos = (
+            replace(self.current.repos[0], id="example/first", items=(first,)),
+            replace(self.current.repos[0], id="example/second", items=(second,)),
+        )
+        old = replace(self.current, repos=repos)
+        newer = replace(old, repos=tuple(replace(r, items=(replace(r.items[0], ahead=9),)) for r in repos))
+        current = replace(old, repos=tuple(replace(r, items=()) for r in repos))
+        snapshots = [self._snapshot(date(2026, 9, 7), old), self._snapshot(date(2026, 9, 14), newer)]
+        result = integrate(current, snapshots, excluded_keys=frozenset({first.key}))
+        self.assertIsNone(result.find_item(first.key))
+        recovered = result.find_item(second.key)
+        self.assertIsNotNone(recovered)
+        self.assertEqual(recovered.ahead, 9)
+        self.assertEqual([p.date for p in recovered.history], [date(2026, 9, 7), date(2026, 9, 14)])
+        self.assertEqual(result.repos[0].weekly_commits, old.repos[0].weekly_commits)
+        self.assertIsNotNone(integrate(current, snapshots).find_item(first.key))
+
     def test_vanished_branch_outside_range_is_not_recovered(self) -> None:
         vrc = self.current.repos[0]
         gone = next(i for i in vrc.items if i.state is State.BRANCH)
