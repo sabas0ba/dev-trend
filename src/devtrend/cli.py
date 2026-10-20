@@ -224,7 +224,10 @@ def run_collect(
             options = CollectOptions(range=bounds, language=config.summary.language)
             for repo_id in targets:
                 before = client.request_count
-                repo = collect_repo(client, repo_id, options)
+                warnings: list[str] = []
+                repo = collect_repo(client, repo_id, options, warnings=warnings)
+                for warning in warnings:
+                    _log(f"warning: {warning}")
                 github_repos.append(repo)
                 _log(f"collect {repo_id}: {len(repo.items)} items, {client.request_count - before} requests")
             requests = client.request_count

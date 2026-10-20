@@ -39,6 +39,7 @@ class GitHubError(RuntimeError):
         super().__init__(f"GitHub API {status} {path}: {message}")
         self.status = status
         self.path = path
+        self.message = message
 
 
 class TransportError(GitHubError):

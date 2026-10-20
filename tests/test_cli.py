@@ -181,6 +181,33 @@ class CollectCommandTest(unittest.TestCase):
         self.assertIn("collect sample-user/texloom: 3 items", log)
         self.assertNotIn("secret", log)
 
+    def test_unrelated_histories_allow_collect_prepare_and_render(self) -> None:
+        from devtrend.model import load_report
+        from tests.support import unrelated_history_transport
+
+        code, log, _ = self._run(
+            ["collect", "--repo", "example/project", "--since", "2026-08-31"],
+            transport=unrelated_history_transport(open_pr=True),
+        )
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertIn("warning:", log)
+        self.assertIn("archive/history", log)
+        self.assertIn("PR #1", log)
+        report = load_report(self.out / "data.json")
+        self.assertEqual(len(report.items()), 1)
+        item = report.repos[0].items[0]
+        self.assertEqual((item.ahead, item.behind), (None, None))
+        self.assertNotIn("warning:", (self.out / "data.json").read_text(encoding="utf-8"))
+        for command in ("prepare", "render"):
+            with self.subTest(command=command), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(
+                    cli.main(["--config", str(self.empty_config), "--out", str(self.out), command]),
+                    cli.EXIT_OK,
+                )
+        self.assertTrue((self.out / "requests" / "manifest.json").is_file())
+        for name in ("report.html", "report.txt", "report.md"):
+            self.assertTrue((self.out / name).is_file())
+
     def test_default_range_is_recent_weeks(self) -> None:
         from datetime import date
 
