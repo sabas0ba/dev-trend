@@ -423,17 +423,23 @@ def _pull_requests(ctx: _Context) -> list[Item]:
     return items
 
 
+# compare が共通の祖先の無い 2 つの ref に対して返す 404 の message。404 自体は ref が消えた
+# 場合などにも返るため、この message を持つものだけを orphan branch として扱う。
+NO_COMMON_ANCESTOR: Final = "No common ancestor"
+
+
 def _compare(ctx: _Context, base_path: str, head_path: str) -> tuple[Mapping[str, Any], list[Any]] | None:
     """compare の結果と commits の配列。共通の祖先が無い (orphan branch) 場合は None。
 
     gh-pages のように default branch と履歴を共有しない branch では API が 404 を返す。
-    default branch 上の開発ではないため、項目として扱わずに読み飛ばす。
+    default branch 上の開発ではないため、項目として扱わずに読み飛ばす。それ以外の 404
+    (ref の消失など) は収集の失敗として伝える。
     """
     try:
         # 250 コミットを超える差分は page 分割されるため、commits を最後まで集める。
         return _paged_object(ctx, f"{ctx.repo_path}/compare/{base_path}...{head_path}", "commits")
     except GitHubError as error:
-        if error.status == 404:
+        if error.status == 404 and NO_COMMON_ANCESTOR in error.message:
             return None
         raise
 

@@ -212,6 +212,16 @@ class CollectorTest(ExpectedFileMixin):
         self.assertNotIn("gh-pages", [i.branch for i in repo.items])
         self.assertTrue(any("/compare/main...gh-pages" in url for url in self.transport.urls()))
 
+    def test_other_compare_404_is_an_error(self) -> None:
+        # 共通の祖先が無い場合以外の 404 (ref の消失など) は読み飛ばさず失敗にする。
+        import copy
+
+        recording = copy.deepcopy(self.transport.recording)
+        url = "https://api.github.com/repos/sample-user/texloom/compare/main...gh-pages?per_page=100"
+        recording[url] = {"status": 404, "body": {"message": "Not Found"}}
+        with self.assertRaises(GitHubError):
+            collect_repo(_client(RecordedTransport(recording)), "sample-user/texloom", self.options)
+
     def test_empty_repository_yields_empty_repo(self) -> None:
         repo = collect_repo(self.client, "sample-user/empty", self.options)
         self.assertEqual(repo.items, ())

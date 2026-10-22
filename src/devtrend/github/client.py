@@ -39,6 +39,8 @@ class GitHubError(RuntimeError):
         super().__init__(f"GitHub API {status} {path}: {message}")
         self.status = status
         self.path = path
+        # API の応答本文の message。同じ status でも原因を区別したい呼び出し側が参照する。
+        self.message = message
 
 
 class TransportError(GitHubError):

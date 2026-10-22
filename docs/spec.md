@@ -39,7 +39,7 @@ REST API (`api.github.com`、API version 2022-11-28) を標準ライブラリの
 | 議論 | `GET /repos/{o}/{r}/issues/{n}/comments`、`GET /repos/{o}/{r}/pulls/{n}/comments`、`GET /repos/{o}/{r}/pulls/{n}/reviews` | 本文は `discussion` に保存する |
 | 紐づく Issue | `GET /repos/{o}/{r}/issues/{number}` | PR 本文の closing keyword (`closes #12` 等) から番号を読む。PR を指す番号は除く |
 | branch 一覧 | `GET /repos/{o}/{r}/branches` | default branch と、取得した PR の head ref と同名の branch は除く |
-| branch のコミット | `GET /repos/{o}/{r}/compare/{default}...{branch}` | merge-base 以降のコミットと ahead/behind。250 コミットを超える場合は `commits` の page を最後まで辿る。branch 名は `/` を除いて percent-encode する。default branch と共通の祖先を持たない orphan branch (`gh-pages` 等) は compare が 404 になるため項目にしない |
+| branch のコミット | `GET /repos/{o}/{r}/compare/{default}...{branch}` | merge-base 以降のコミットと ahead/behind。250 コミットを超える場合は `commits` の page を最後まで辿る。branch 名は `/` を除いて percent-encode する。default branch と共通の祖先を持たない orphan branch (`gh-pages` 等) は compare が 404 (`No common ancestor`) になるため項目にしない。それ以外の 404 は失敗として扱う |
 
 REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接取得できないため、次の近似を使う。
 
