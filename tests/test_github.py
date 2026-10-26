@@ -26,7 +26,7 @@ from devtrend.github.collector import (
     parse_closing_issues,
 )
 from devtrend.model import DateRange, State, report_to_dict, Report
-from tests.support import ExpectedFileMixin, RecordedTransport
+from tests.support import ExpectedFileMixin, RecordedTransport, unrelated_history_transport
 
 RANGE = DateRange(date(2026, 8, 31), date(2026, 10, 5))
 
@@ -107,6 +107,7 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(GitHubError) as raised:
             client.get("/x")
         self.assertEqual(raised.exception.status, 401)
+        self.assertEqual(raised.exception.message, "Bad credentials")
         self.assertIn("Bad credentials", str(raised.exception))
         self.assertEqual(len(transport.requests), 1)
 
@@ -229,6 +230,119 @@ class CollectorTest(ExpectedFileMixin):
             CollectOptions(range=RANGE, language="en"),
         )
         self.assertNotEqual(first.items[0].input_hash, other.items[0].input_hash)
+
+
+class UnrelatedHistoryTest(unittest.TestCase):
+    ROOT = "https://api.github.com/repos/example/project"
+    COMPARE = f"{ROOT}/compare/main...archive/history?per_page=100"
+
+    def _collect(self, transport, warnings=None, excluded_keys=None):
+        return collect_repo(
+            _client(transport), "example/project", CollectOptions(range=RANGE), warnings=warnings, excluded_keys=excluded_keys
+        )
+
+    def test_skips_only_unrelated_branch_and_keeps_weekly_counts(self) -> None:
+        transport = unrelated_history_transport()
+        warnings: list[str] = []
+        repo = self._collect(transport, warnings)
+        self.assertEqual([item.branch for item in repo.items], ["feature/active"])
+        self.assertEqual((repo.items[0].ahead, repo.items[0].behind), (1, 0))
+        self.assertEqual(sum(week.count for week in repo.weekly_commits), 1)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("archive/history", warnings[0])
+        self.assertIn("共通祖先がない", warnings[0])
+        self.assertIn("省略", warnings[0])
+        self.assertFalse(any("/commits/" + "3" * 40 in url for url in transport.urls()))
+        self.assertNotIn("secret-token", warnings[0])
+        self.assertNotIn("https://", warnings[0])
+
+    def test_excluded_keys_accumulate_across_repositories(self) -> None:
+        transport = unrelated_history_transport()
+        transport.recording.update({
+            url.replace("/example/project", "/example/second"): response
+            for url, response in list(transport.recording.items())
+        })
+        excluded: set[str] = set()
+        for repo_id in ("example/project", "example/second"):
+            collect_repo(_client(transport), repo_id, CollectOptions(range=RANGE), excluded_keys=excluded)
+        self.assertEqual(excluded, {
+            "example/project/branch-archive-2Fhistory",
+            "example/second/branch-archive-2Fhistory",
+        })
+
+    def test_keeps_open_pr_with_unknown_counts_and_discussion(self) -> None:
+        warnings: list[str] = []
+        excluded: set[str] = set()
+        repo = self._collect(unrelated_history_transport(open_pr=True), warnings, excluded)
+        self.assertEqual(len(repo.items), 1)
+        item = repo.items[0]
+        self.assertEqual(item.state, State.OPEN)
+        self.assertEqual(item.pr.number, 1)
+        self.assertIsNotNone(item.discussion)
+        self.assertEqual(item.discussion.body, "Synthetic discussion.")
+        self.assertEqual(item.discussion.comments[0].body, "Synthetic review comment.")
+        self.assertEqual(item.pr.comment_count, 1)
+        self.assertEqual(len(item.commits), 1)
+        self.assertEqual((item.ahead, item.behind), (None, None))
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("PR #1", warnings[0])
+        self.assertIn("ahead/behind", warnings[0])
+        self.assertEqual(excluded, {"example/project/branch-archive-2Fhistory"})
+
+    def test_other_compare_errors_are_not_hidden(self) -> None:
+        cases = [
+            (404, "Not Found"),
+            (401, "Bad credentials"),
+            (403, "No common ancestor between main and archive/history."),
+            (409, "Git Repository is empty."),
+            (422, "No common ancestor between main and archive/history."),
+            (500, "No common ancestor between main and archive/history."),
+        ]
+        for open_pr in (False, True):
+            for status, message in cases:
+                with self.subTest(open_pr=open_pr, status=status):
+                    transport = unrelated_history_transport(open_pr=open_pr)
+                    url = f"{self.ROOT}/compare/main...{'2' * 40}?per_page=100" if open_pr else self.COMPARE
+                    transport.recording[url] = {"status": status, "body": {"message": message}}
+                    with self.assertRaises(GitHubError) as raised:
+                        self._collect(transport)
+                    self.assertEqual(raised.exception.status, status)
+                    self.assertEqual(raised.exception.message, message)
+
+    def test_compare_rate_limit_is_not_hidden(self) -> None:
+        transport = unrelated_history_transport()
+        transport.recording[self.COMPARE] = {
+            "status": 403,
+            "headers": {"X-RateLimit-Remaining": "0"},
+            "body": {"message": "No common ancestor between main and archive/history."},
+        }
+        with self.assertRaises(RateLimitError):
+            self._collect(transport)
+
+    def test_no_common_ancestor_from_commit_detail_is_not_hidden(self) -> None:
+        transport = unrelated_history_transport()
+        url = f"{self.ROOT}/commits/{'2' * 40}?per_page=100"
+        transport.recording[url] = transport.recording[self.COMPARE]
+        with self.assertRaises(GitHubError):
+            self._collect(transport)
+
+    def test_later_compare_page_does_not_leave_partial_comparison(self) -> None:
+        for open_pr in (False, True):
+            with self.subTest(open_pr=open_pr):
+                transport = unrelated_history_transport(open_pr=open_pr)
+                head = "2" * 40 if open_pr else "archive/history"
+                first = f"{self.ROOT}/compare/main...{head}?per_page=100"
+                second = f"{self.ROOT}/compare/main...{head}?page=2&per_page=100"
+                transport.recording[second] = transport.recording[first]
+                transport.recording[first] = {
+                    "headers": {"Link": f'<{second}>; rel="next"'},
+                    "body": transport.recording[f"{self.ROOT}/compare/main...feature/active?per_page=100"]["body"],
+                }
+                repo = self._collect(transport)
+                self.assertEqual([item.branch for item in repo.items], ["feature/active"])
+                expected = (None, None) if open_pr else (1, 0)
+                self.assertEqual((repo.items[0].ahead, repo.items[0].behind), expected)
+                self.assertIn(second, transport.urls())
 
 
 class HelpersTest(unittest.TestCase):

@@ -91,3 +91,38 @@ class RecordedTransport:
 
     def urls(self) -> list[str]:
         return [r.full_url for r in self.requests]
+
+
+def unrelated_history_transport(*, open_pr: bool = False) -> RecordedTransport:
+    """独立した履歴と通常の branch が混在する、実在の記録に依存しない応答を使う。"""
+    transport = RecordedTransport.from_fixture("unrelated.json")
+    if open_pr:
+        root = "https://api.github.com/repos/example/project"
+        sha = "2" * 40
+        transport.recording[f"{root}/pulls?direction=desc&per_page=100&sort=updated&state=all"]["body"] = [
+            {
+                "number": 1,
+                "title": "Synthetic example",
+                "body": "Synthetic discussion.",
+                "head": {"ref": "feature/active", "sha": sha},
+                "base": {"ref": "main"},
+                "created_at": "2026-09-01T00:00:00Z",
+                "updated_at": "2026-09-02T00:00:00Z",
+            }
+        ]
+        compare = transport.recording[f"{root}/compare/main...feature/active?per_page=100"]["body"]
+        transport.recording[f"{root}/pulls/1/commits?per_page=100"] = {"body": compare["commits"]}
+        transport.recording[f"{root}/compare/main...{sha}?per_page=100"] = {
+            "status": 404,
+            "body": {"message": f"No common ancestor between main and {sha}."},
+        }
+        for path in ("issues/1/comments", "pulls/1/comments", "pulls/1/reviews"):
+            transport.recording[f"{root}/{path}?per_page=100"] = {"body": []}
+        transport.recording[f"{root}/issues/1/comments?per_page=100"]["body"] = [
+            {
+                "user": {"login": "example-reviewer"},
+                "created_at": "2026-09-02T01:00:00Z",
+                "body": "Synthetic review comment.",
+            }
+        ]
+    return transport

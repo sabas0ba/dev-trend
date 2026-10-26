@@ -181,6 +181,33 @@ class CollectCommandTest(unittest.TestCase):
         self.assertIn("collect sample-user/texloom: 3 items", log)
         self.assertNotIn("secret", log)
 
+    def test_unrelated_histories_allow_collect_prepare_and_render(self) -> None:
+        from devtrend.model import load_report
+        from tests.support import unrelated_history_transport
+
+        code, log, _ = self._run(
+            ["collect", "--repo", "example/project", "--since", "2026-08-31"],
+            transport=unrelated_history_transport(open_pr=True),
+        )
+        self.assertEqual(code, cli.EXIT_OK, log)
+        self.assertIn("warning:", log)
+        self.assertIn("archive/history", log)
+        self.assertIn("PR #1", log)
+        report = load_report(self.out / "data.json")
+        self.assertEqual(len(report.items()), 1)
+        item = report.repos[0].items[0]
+        self.assertEqual((item.ahead, item.behind), (None, None))
+        self.assertNotIn("warning:", (self.out / "data.json").read_text(encoding="utf-8"))
+        for command in ("prepare", "render"):
+            with self.subTest(command=command), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(
+                    cli.main(["--config", str(self.empty_config), "--out", str(self.out), command]),
+                    cli.EXIT_OK,
+                )
+        self.assertTrue((self.out / "requests" / "manifest.json").is_file())
+        for name in ("report.html", "report.txt", "report.md"):
+            self.assertTrue((self.out / name).is_file())
+
     def test_default_range_is_recent_weeks(self) -> None:
         from datetime import date
 
@@ -340,6 +367,65 @@ class PrepareAndCheckTest(unittest.TestCase):
 
 
 class SnapshotCommandTest(CollectCommandTest):
+    def test_unrelated_branch_is_not_restored_from_snapshots(self) -> None:
+        import copy
+        from dataclasses import replace
+        from datetime import date, datetime, timezone
+
+        from devtrend.github.client import GitHubClient
+        from devtrend.github.collector import CollectOptions, collect_repo
+        from devtrend.model import DateRange, Report, load_report
+        from devtrend.snapshot import write_snapshot
+        from tests.support import unrelated_history_transport
+
+        root = "https://api.github.com/repos/example/project"
+        key = "example/project/branch-archive-2Fhistory"
+        bounds = DateRange(date(2026, 8, 31), date(2026, 10, 5))
+        previous = unrelated_history_transport()
+        response = copy.deepcopy(previous.recording[f"{root}/compare/main...feature/active?per_page=100"])
+        response["body"]["commits"][0]["sha"] = "3" * 40
+        response["body"]["behind_by"] = 4
+        previous.recording[f"{root}/compare/main...archive/history?per_page=100"] = response
+        previous.recording[f"{root}/commits/{'3' * 40}?per_page=100"] = previous.recording[
+            f"{root}/commits/{'2' * 40}?per_page=100"
+        ]
+        repo = collect_repo(GitHubClient(token=None, transport=previous), "example/project", CollectOptions(range=bounds))
+        skipped = next(item for item in repo.items if item.key == key)
+        deleted = replace(skipped, key="example/project/branch-feature-2Fdeleted", branch="feature/deleted")
+        repo = replace(repo, items=repo.items + (deleted,))
+        old = Report(generated_at=datetime(2026, 9, 28, tzinfo=timezone.utc), range=bounds, repos=(repo,))
+
+        for read_only, week in ((False, date(2026, 9, 28)), (True, date(2026, 9, 28)), (True, date(2026, 10, 5))):
+            with self.subTest(read_only=read_only, week=week):
+                directory = self.out / f"snap-{read_only}-{week}"
+                path = write_snapshot(directory, old, week)
+                before = path.read_bytes()
+                args = [
+                    "collect", "--repo", "example/project", "--since", "2026-08-31",
+                    "--snapshots", str(directory),
+                ]
+                if read_only:
+                    args.append("--snapshots-read-only")
+                current = unrelated_history_transport()
+                branches = current.recording[f"{root}/branches?per_page=100"]["body"]
+                next(branch for branch in branches if branch["name"] == "archive/history")["commit"]["sha"] = "4" * 40
+                code, log, _ = self._run(args, transport=current)
+                self.assertEqual(code, cli.EXIT_OK, log)
+                self.assertIn("archive/history", log)
+                result = load_report(self.out / "data.json")
+                self.assertIsNone(result.find_item(key))
+                self.assertIsNotNone(result.find_item("example/project/branch-feature-2Factive"))
+                recovered = result.find_item(deleted.key)
+                self.assertIsNotNone(recovered)
+                self.assertEqual((recovered.commits, recovered.ahead, recovered.behind), (deleted.commits, deleted.ahead, deleted.behind))
+                self.assertEqual(result.repos[0].weekly_commits, repo.weekly_commits)
+                self.assertEqual(path.read_bytes(), before)
+                if read_only:
+                    self.assertEqual(list(directory.glob("*.json")), [path])
+                else:
+                    saved = load_report(directory / "2026-10-05.json")
+                    self.assertIsNone(saved.find_item(key))
+
     def test_snapshots_accumulate_across_runs(self) -> None:
         import json
         from datetime import date

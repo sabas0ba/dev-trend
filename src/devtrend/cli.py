@@ -212,6 +212,7 @@ def run_collect(
             return _error("対象がない (--repo / --owner / --local または設定ファイルで指定する)")
 
         github_repos = []
+        excluded_keys: set[str] = set()
         requests = 0
         if wants_github:
             token = os.environ.get(TOKEN_ENV) or None
@@ -224,7 +225,10 @@ def run_collect(
             options = CollectOptions(range=bounds, language=config.summary.language)
             for repo_id in targets:
                 before = client.request_count
-                repo = collect_repo(client, repo_id, options)
+                warnings: list[str] = []
+                repo = collect_repo(client, repo_id, options, warnings=warnings, excluded_keys=excluded_keys)
+                for warning in warnings:
+                    _log(f"warning: {warning}")
                 github_repos.append(repo)
                 _log(f"collect {repo_id}: {len(repo.items)} items, {client.request_count - before} requests")
             requests = client.request_count
@@ -232,7 +236,7 @@ def run_collect(
         generated_at = now or datetime.now(timezone.utc)
         if config.snapshot.enabled or args.snapshots:
             if wants_github:
-                github_repos = _apply_snapshots(args, config, github_repos, bounds, generated_at, today)
+                github_repos = _apply_snapshots(args, config, github_repos, bounds, generated_at, today, frozenset(excluded_keys))
             else:
                 # GitHub 側を収集していない実行で空の結果を保存すると、その週の記録を消してしまう。
                 _log("snapshots: GitHub の対象が無いため、スナップショットの保存と統合を行わない")
@@ -355,6 +359,7 @@ def _apply_snapshots(
     bounds: DateRange,
     generated_at: datetime,
     today: date,
+    excluded_keys: frozenset[str],
 ) -> list:
     """GitHub 側の結果をスナップショットとして保存し、過去分を統合して返す。
 
@@ -374,7 +379,7 @@ def _apply_snapshots(
         _log(f"warning: スナップショットを読み飛ばす: {problem}")
     if load.snapshots:
         _log(f"snapshots: {len(load.snapshots)} 件を統合 ({load.snapshots[0].week} .. {load.snapshots[-1].week})")
-    return list(integrate(current, load.snapshots).repos)
+    return list(integrate(current, load.snapshots, excluded_keys=excluded_keys).repos)
 
 
 COMMANDS: Final[dict[str, Callable[[argparse.Namespace], int]]] = {

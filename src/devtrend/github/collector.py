@@ -64,6 +64,8 @@ class _Context:
     owner: str
     name: str
     options: CollectOptions
+    warnings: list[str]
+    excluded_keys: set[str]
     details: dict[str, _CommitDetail] = field(default_factory=dict)
 
     @property
@@ -155,6 +157,16 @@ def _paged_object(ctx: _Context, path: str, list_key: str) -> tuple[Mapping[str,
         url = next_page_url(url, headers.get("Link"))
     assert first is not None
     return first, items
+
+
+def _compare(ctx: _Context, base: str, head: str) -> tuple[Mapping[str, Any], list[Any]] | None:
+    try:
+        return _paged_object(ctx, f"{ctx.repo_path}/compare/{_ref_path(base)}...{_ref_path(head)}", "commits")
+    except GitHubError as error:
+        # 404 だけでは参照の削除や権限不足と区別できないため、API の理由も限定する。
+        if error.status == 404 and error.message.startswith("No common ancestor between "):
+            return None
+        raise
 
 
 def parse_closing_issues(body: str) -> tuple[int, ...]:
@@ -373,9 +385,14 @@ def _pr_item(ctx: _Context, data: Mapping[str, Any]) -> Item | None:
 
     ahead = behind = None
     if state is State.OPEN:
-        compare, _ = _paged_object(ctx, f"{ctx.repo_path}/compare/{_ref_path(_str(base, 'ref'))}...{head_sha}", "commits")
-        ahead = _int(compare, "ahead_by", 0)
-        behind = _int(compare, "behind_by", 0)
+        comparison = _compare(ctx, _str(base, "ref"), head_sha)
+        if comparison is None:
+            # PR のコミットと議論は比較とは独立に取得できるため、項目は残す。
+            ctx.warnings.append(f"{ctx.repo_id}: PR #{number} は共通祖先がないため ahead/behind を取得しない")
+        else:
+            compare, _ = comparison
+            ahead = _int(compare, "ahead_by", 0)
+            behind = _int(compare, "behind_by", 0)
 
     discussion, comment_count, decision = _discussion(ctx, number, body)
     pr = PullRequest(
@@ -423,10 +440,15 @@ def _pull_requests(ctx: _Context) -> list[Item]:
 
 
 def _branch_item(ctx: _Context, default_branch: str, name: str, head_sha: str) -> Item | None:
+    key = f"{ctx.repo_id}/{branch_key_segment(name)}"
     # 250 コミットを超える差分は page 分割されるため、commits を最後まで集める。
-    compare, raw_entries = _paged_object(
-        ctx, f"{ctx.repo_path}/compare/{_ref_path(default_branch)}...{_ref_path(name)}", "commits"
-    )
+    comparison = _compare(ctx, default_branch, name)
+    if comparison is None:
+        # merge-base が無い履歴を通常の開発 branch として数えず、他の項目の収集は続ける。
+        ctx.warnings.append(f"{ctx.repo_id}: branch {name!r} は {default_branch!r} と共通祖先がないため省略する")
+        ctx.excluded_keys.add(key)
+        return None
+    compare, raw_entries = comparison
     raw = _raw_commits(raw_entries)
     if not raw:
         return None
@@ -436,7 +458,7 @@ def _branch_item(ctx: _Context, default_branch: str, name: str, head_sha: str) -
         return None
     commits = _commits_with_details(ctx, raw)
     return Item(
-        key=f"{ctx.repo_id}/{branch_key_segment(name)}",
+        key=key,
         branch=name,
         sources=("github",),
         state=State.BRANCH,
@@ -467,11 +489,25 @@ def _branches(ctx: _Context, default_branch: str, pr_branches: set[str]) -> list
     return items
 
 
-def collect_repo(client: GitHubClient, repo_id: str, options: CollectOptions) -> Repo:
+def collect_repo(
+    client: GitHubClient,
+    repo_id: str,
+    options: CollectOptions,
+    *,
+    warnings: list[str] | None = None,
+    excluded_keys: set[str] | None = None,
+) -> Repo:
     owner, _, name = repo_id.partition("/")
     if not owner or not name or "/" in name:
         raise CollectError(f"リポジトリは owner/name 形式で指定する: {repo_id!r}")
-    ctx = _Context(client=client, owner=owner, name=name, options=options)
+    ctx = _Context(
+        client=client,
+        owner=owner,
+        name=name,
+        options=options,
+        warnings=warnings if warnings is not None else [],
+        excluded_keys=excluded_keys if excluded_keys is not None else set(),
+    )
 
     info = _mapping(client.get(ctx.repo_path), "repo")
     if info.get("private"):

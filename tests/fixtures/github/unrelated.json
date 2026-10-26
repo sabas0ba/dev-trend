@@ -1,0 +1,45 @@
+{
+  "https://api.github.com/repos/example/project": {
+    "body": {"private": false, "default_branch": "main"}
+  },
+  "https://api.github.com/repos/example/project/commits?per_page=100&sha=main&since=2026-08-31T00%3A00%3A00Z&until=2026-10-05T23%3A59%3A59Z": {
+    "body": [
+      {
+        "sha": "1111111111111111111111111111111111111111",
+        "commit": {"author": {"date": "2026-09-01T00:00:00Z"}, "message": "chore: initial files"}
+      }
+    ]
+  },
+  "https://api.github.com/repos/example/project/pulls?direction=desc&per_page=100&sort=updated&state=all": {
+    "body": []
+  },
+  "https://api.github.com/repos/example/project/branches?per_page=100": {
+    "body": [
+      {"name": "main", "commit": {"sha": "1111111111111111111111111111111111111111"}},
+      {"name": "archive/history", "commit": {"sha": "3333333333333333333333333333333333333333"}},
+      {"name": "feature/active", "commit": {"sha": "2222222222222222222222222222222222222222"}}
+    ]
+  },
+  "https://api.github.com/repos/example/project/compare/main...archive/history?per_page=100": {
+    "status": 404,
+    "body": {"message": "No common ancestor between main and archive/history."}
+  },
+  "https://api.github.com/repos/example/project/compare/main...feature/active?per_page=100": {
+    "body": {
+      "ahead_by": 1,
+      "behind_by": 0,
+      "commits": [
+        {
+          "sha": "2222222222222222222222222222222222222222",
+          "commit": {"author": {"date": "2026-09-02T00:00:00Z"}, "message": "feat: synthetic example"}
+        }
+      ]
+    }
+  },
+  "https://api.github.com/repos/example/project/commits/2222222222222222222222222222222222222222?per_page=100": {
+    "body": {
+      "stats": {"additions": 1, "deletions": 0},
+      "files": [{"filename": "src/example.py", "changes": 1}]
+    }
+  }
+}
