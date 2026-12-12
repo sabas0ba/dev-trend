@@ -7,16 +7,18 @@
 <style>
 :root {
   color-scheme: light dark;
-  --surface: #fcfcfb; --page: #f9f9f7; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
-  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --surface: #fcfcfb; --surface-2: #f3f2ee; --page: #f9f9f7; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.12); --shadow: rgba(11,11,11,0.16);
+  --shade: rgba(11,11,11,0.07); --accent-bg: rgba(42,120,214,0.12);
   --merged: #2a78d6; --open: #1baf7a; --closed: #eb6834; --branch: #898781; --local: #898781;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7; --s8: #e34948;
   --other: #c3c2b7; --target: #fff3c4;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: #1a1a19; --page: #0d0d0d; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
-    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --surface: #1a1a19; --surface-2: #242422; --page: #0d0d0d; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #4a4a46; --border: rgba(255,255,255,0.12); --shadow: rgba(0,0,0,0.50);
+    --shade: rgba(0,0,0,0.42); --accent-bg: rgba(57,135,229,0.20);
     --merged: #3987e5; --open: #199e70; --closed: #d95926; --branch: #898781; --local: #898781;
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
     --other: #383835; --target: #3a3200;
@@ -24,20 +26,123 @@
 }
 html { background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 body { margin: 0 auto; max-width: 1040px; padding: 16px 20px 48px; }
-h1 { font-size: 20px; margin: 0 0 4px; }
-h2 { font-size: 16px; margin: 28px 0 8px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
 h3 { font-size: 14px; margin: 0 0 6px; }
 .muted { color: var(--muted); }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; color: var(--ink-2); font-size: 12px; }
+a { color: inherit; }
+.ext-link { text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 2px; }
+.ext-link:hover { text-decoration-color: var(--ink); }
+.brand-link { text-decoration: none; }
+.brand-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.header-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.meta-line { margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.gh-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  font-size: 12px; font-weight: 500; color: var(--ink-2); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 999px; text-decoration: none; white-space: nowrap;
+}
+.gh-pill:hover { color: var(--ink); border-color: var(--axis); background: var(--grid); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; padding: 0 12px; color: var(--ink-2); font-size: 12px; }
+header .legend { padding: 0; }
 .key i { display: inline-block; width: 14px; height: 8px; margin-right: 6px; border-radius: 0 3px 3px 0; vertical-align: middle; background: var(--muted); }
 .key.merged i { background: var(--merged); } .key.open i { background: var(--open); } .key.closed i { background: var(--closed); }
 .key.branch i { background: var(--branch); } .key.local i { background: transparent; border: 1.5px dashed var(--local); box-sizing: border-box; }
 .key i.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
 .key i.dot.unpushed { background: var(--surface); border: 2px solid var(--ink-2); box-sizing: border-box; }
-.key i.sw { border-radius: 2px; } .sw.s1{background:var(--s1)} .sw.s2{background:var(--s2)} .sw.s3{background:var(--s3)} .sw.s4{background:var(--s4)}
-.sw.s5{background:var(--s5)} .sw.s6{background:var(--s6)} .sw.s7{background:var(--s7)} .sw.s8{background:var(--s8)} .sw.other{background:var(--other)}
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.key i.sw { width: 14px; height: 8px; border-radius: 2px; }
+i.sw.s1{background:var(--s1)} i.sw.s2{background:var(--s2)} i.sw.s3{background:var(--s3)} i.sw.s4{background:var(--s4)}
+i.sw.s5{background:var(--s5)} i.sw.s6{background:var(--s6)} i.sw.s7{background:var(--s7)} i.sw.s8{background:var(--s8)} i.sw.other{background:var(--other)}
+
+/* コントロールパネル (検索・状態・期間) */
+.controls {
+  margin: 14px 0 20px; padding: 10px 12px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; gap: 8px;
+}
+.controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.search-box { flex: 1 1 240px; min-width: 180px; }
+.search-box input {
+  width: 100%; box-sizing: border-box; padding: 5px 10px; font: inherit; font-size: 13px;
+  color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 4px;
+}
+.search-box input:focus, .range-inputs input:focus { outline: 2px solid var(--merged); outline-offset: -1px; }
+.state-filters, .range-presets { display: flex; flex-wrap: wrap; gap: 4px; }
+button.chip, button.btn-small, button.btn-step {
+  font: inherit; font-size: 12px; line-height: 1.3; padding: 4px 8px; cursor: pointer;
+  color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px;
+}
+button.chip:hover, button.btn-small:hover, button.btn-step:hover:not(:disabled) {
+  color: var(--ink); border-color: var(--axis); background: var(--grid);
+}
+button.chip.is-active {
+  color: var(--ink); font-weight: 600; background: var(--accent-bg); border-color: var(--merged);
+}
+button.btn-step:disabled { opacity: 0.4; cursor: default; }
+.sw-state { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: middle; background: var(--branch); }
+.sw-state.merged { background: var(--merged); } .sw-state.open { background: var(--open); } .sw-state.closed { background: var(--closed); }
+.sw-state.local { background: transparent; border: 1.5px dashed var(--local); box-sizing: border-box; }
+.controls-status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.range-inputs { display: flex; align-items: center; gap: 4px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.range-inputs input[type="date"] {
+  font: inherit; font-size: 12px; padding: 3px 6px; color: var(--ink);
+  background: var(--page); border: 1px solid var(--border); border-radius: 4px;
+}
+
+/* 期間ドラッグ選択ブラシ */
+.brush {
+  position: relative; height: 32px; background: var(--page); border: 1px solid var(--border);
+  border-radius: 4px; overflow: hidden; user-select: none; touch-action: none; cursor: crosshair;
+}
+.brush svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.brush .spark-bar { fill: var(--merged); opacity: 0.35; }
+.brush .spark-week { stroke: var(--grid); stroke-width: 1; }
+.brush-shade { position: absolute; top: 0; bottom: 0; background: var(--shade); pointer-events: none; }
+.brush-shade-left { left: 0; }
+.brush-shade-right { right: 0; }
+.brush-window {
+  position: absolute; top: 0; bottom: 0; box-sizing: border-box;
+  border-top: 2px solid var(--merged); border-bottom: 2px solid var(--merged);
+  background: rgba(42,120,214,0.06); cursor: grab;
+}
+.brush-window:active { cursor: grabbing; }
+.brush-handle {
+  position: absolute; top: 0; bottom: 0; width: 10px; padding: 0; border: 0;
+  background: transparent; cursor: ew-resize; display: flex; align-items: center; justify-content: center;
+}
+.brush-handle::after {
+  content: ""; display: block; width: 4px; height: 16px; border-radius: 2px; background: var(--merged);
+}
+.brush-handle-w { left: -5px; }
+.brush-handle-e { right: -5px; }
+.brush-handle:focus-visible::after { outline: 2px solid var(--ink); }
+
+/* セクション見出しとリポジトリ別 Collapse カード */
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 26px 0 8px; }
+.section-actions { display: flex; gap: 4px; }
 figure { margin: 12px 0; padding: 8px 0 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
 figcaption { padding: 0 12px 4px; font-weight: 600; }
+details.repo-card { margin: 10px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+summary.repo-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 12px; font-weight: 600; font-size: 14px; color: var(--ink); cursor: pointer; list-style: none;
+}
+summary.repo-summary::-webkit-details-marker { display: none; }
+.repo-title { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.chevron {
+  display: inline-block; width: 0; height: 0;
+  border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid var(--muted);
+  transition: transform 0.12s ease;
+}
+details.repo-card[open] > summary.repo-summary .chevron { transform: rotate(90deg); }
+details.repo-card[open] > summary.repo-summary { border-bottom: 1px solid var(--grid); }
+.repo-meta { font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums; }
+.repo-body { padding: 4px 0; }
+.repo-details-body { padding: 4px 12px 8px; }
+.repo-details-body .item { margin: 10px 0; }
+.empty-msg { margin: 12px 0; padding: 12px; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: 6px; }
+
+/* スイムレーンと週次 SVG */
 svg { display: block; width: 100%; height: auto; font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; }
 .grid { stroke: var(--grid); stroke-width: 1; }
 .axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -50,12 +155,17 @@ svg { display: block; width: 100%; height: auto; font: 12px system-ui, -apple-sy
 .lane.merged .bar { fill: var(--merged); } .lane.open .bar { fill: var(--open); } .lane.closed .bar { fill: var(--closed); }
 .lane.local .bar { fill: none; stroke: var(--local); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .idle { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 2 4; }
-.commit { fill: var(--ink-2); stroke: var(--surface); stroke-width: 1.5; }
+.commit-hit { fill: transparent; pointer-events: all; }
+.commit { fill: var(--ink-2); stroke: var(--surface); stroke-width: 1.5; transition: r 0.1s ease; }
 .commit.unpushed { fill: var(--surface); stroke: var(--ink-2); stroke-width: 2; }
+.commit-node:hover .commit { stroke: var(--ink); stroke-width: 2; }
 .weekly .seg.s1{fill:var(--s1)} .weekly .seg.s2{fill:var(--s2)} .weekly .seg.s3{fill:var(--s3)} .weekly .seg.s4{fill:var(--s4)}
 .weekly .seg.s5{fill:var(--s5)} .weekly .seg.s6{fill:var(--s6)} .weekly .seg.s7{fill:var(--s7)} .weekly .seg.s8{fill:var(--s8)} .weekly .seg.other{fill:var(--other)}
 .weekly .seg:hover { opacity: 0.8; }
 .value { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* 表と詳細 */
+.table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
 th { color: var(--ink-2); font-weight: 600; }
@@ -64,6 +174,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .state.merged::before { background: var(--merged); } .state.open::before { background: var(--open); } .state.closed::before { background: var(--closed); }
 .state.local::before { background: transparent; border: 1.5px dashed var(--local); box-sizing: border-box; }
 .item { margin: 12px 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.repo-details-body .item { background: var(--page); }
 .item:target { background: var(--target); }
 .item dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; font-size: 13px; }
 .item dt { color: var(--muted); } .item dd { margin: 0; }
@@ -71,17 +182,46 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 ul { margin: 6px 0; padding-left: 20px; }
-a { color: inherit; }
+
+/* ホバーツールチップ */
+.dt-tooltip {
+  position: fixed; z-index: 1000; max-width: 440px; padding: 8px 10px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
+  border-radius: 6px; box-shadow: 0 6px 20px var(--shadow);
+  font-size: 12px; line-height: 1.45; pointer-events: none;
+}
+.tip-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-weight: 600; margin-bottom: 3px; }
+.tip-sub { color: var(--ink-2); font-size: 11.5px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.tip-title { font-weight: 600; margin: 3px 0; }
+.tip-summary { color: var(--ink-2); margin: 4px 0; }
+.tip-commits { list-style: none; margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid var(--grid); display: flex; flex-direction: column; gap: 3px; }
+.tip-commit { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: baseline; }
+.tip-sha { color: var(--muted); font-size: 11px; }
+.tip-subj { word-break: break-word; }
+.tip-stat { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 11px; }
+.tip-hint { margin-top: 4px; color: var(--muted); font-size: 11px; }
+
+/* フッター */
+.report-footer {
+  margin-top: 36px; padding-top: 12px; border-top: 1px solid var(--grid);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: var(--muted);
+}
 </style>
 </head>
 <body>
 <header>
-<h1>dev-trend <span class="muted">sample-user/*</span></h1>
-<p class="muted">2026-08-10 .. 2026-10-05 · generated 2026-10-05 00:00 UTC</p>
+<div class="header-top">
+<h1><a class="brand-link" href="https://github.com/sabas0ba/dev-trend" target="_blank" rel="noopener noreferrer">dev-trend</a> <span class="muted"><a class="ext-link" href="https://github.com/sample-user" target="_blank" rel="noopener noreferrer">sample-user/*</a></span></h1>
+<a class="gh-pill" href="https://github.com/sabas0ba/dev-trend" target="_blank" rel="noopener noreferrer">Generated by sabas0ba/dev-trend ↗</a>
+</div>
+<p class="muted meta-line"><span id="dt-range-label">2026-08-10 .. 2026-10-05</span> · generated 2026-10-05 00:00 UTC</p>
 <p class="legend"><span class="key merged"><i></i>M merged</span><span class="key open"><i></i>&gt; open</span><span class="key closed"><i></i>X closed</span><span class="key branch"><i></i>. branch (no PR)</span><span class="key local"><i></i>L local only</span><span class="key"><i class="dot"></i>commit</span><span class="key"><i class="dot unpushed"></i>unpushed</span></p>
 </header>
-<h2>branches and pull requests</h2>
-<figure><figcaption>vrc_sabatools</figcaption><svg class="lanes" viewBox="0 0 960 144" role="img" aria-label="vrc_sabatools のスイムレーン">
+<section class="controls" aria-label="表示の絞り込みと期間"><div class="controls-row"><div class="search-box"><input type="search" id="dt-search" placeholder="検索: repo, branch, PR, commit, path, 要約… (/)" aria-label="内容を検索" autocomplete="off"></div><div class="state-filters" id="dt-states" role="group" aria-label="状態で絞り込み"><button type="button" class="chip is-active" data-state="all" aria-pressed="true">All</button><button type="button" class="chip" data-state="merged" aria-pressed="false"><i class="sw-state merged"></i>M merged</button><button type="button" class="chip" data-state="open" aria-pressed="false"><i class="sw-state open"></i>&gt; open</button><button type="button" class="chip" data-state="closed" aria-pressed="false"><i class="sw-state closed"></i>X closed</button><button type="button" class="chip" data-state="branch" aria-pressed="false"><i class="sw-state branch"></i>. branch</button><button type="button" class="chip" data-state="local" aria-pressed="false"><i class="sw-state local"></i>L local</button></div><div class="controls-status"><span id="dt-count" class="muted">8 / 8 items (2 repos)</span><button type="button" id="dt-reset" class="btn-small" hidden>リセット</button></div></div><div class="controls-row"><div class="range-presets" id="dt-presets" role="group" aria-label="表示期間のプリセット"><button type="button" class="chip" data-days="7">1週</button><button type="button" class="chip" data-days="14">2週</button><button type="button" class="chip" data-days="28">4週</button><button type="button" class="chip is-active" data-days="all">全期間</button></div><div class="range-inputs"><button type="button" id="dt-prev" class="btn-step" disabled title="1週間前へ移動 (Shift+クリックで期間幅分移動)" aria-label="前の期間へ">◀</button><input type="date" id="dt-since" value="2026-08-10" min="2026-08-10" max="2026-10-05" aria-label="開始日"><span class="muted">..</span><input type="date" id="dt-until" value="2026-10-05" min="2026-08-10" max="2026-10-05" aria-label="終了日"><button type="button" id="dt-next" class="btn-step" disabled title="1週間後へ移動 (Shift+クリックで期間幅分移動)" aria-label="次の期間へ">▶</button></div></div><div class="brush" id="dt-brush" title="ドラッグで表示期間を選択・移動 (ダブルクリックで全期間)"><svg viewBox="0 0 960 32" preserveAspectRatio="none" aria-hidden="true"><line class="spark-week" x1="117.9" y1="0" x2="117.9" y2="32"/><line class="spark-week" x1="235.8" y1="0" x2="235.8" y2="32"/><line class="spark-week" x1="353.7" y1="0" x2="353.7" y2="32"/><line class="spark-week" x1="471.6" y1="0" x2="471.6" y2="32"/><line class="spark-week" x1="589.5" y1="0" x2="589.5" y2="32"/><line class="spark-week" x1="707.4" y1="0" x2="707.4" y2="32"/><line class="spark-week" x1="825.3" y1="0" x2="825.3" y2="32"/><line class="spark-week" x1="943.2" y1="0" x2="943.2" y2="32"/><rect class="spark-bar" x="0" y="19" width="16" height="13"/><rect class="spark-bar" x="67.4" y="19" width="16" height="13"/><rect class="spark-bar" x="134.7" y="19" width="16" height="13"/><rect class="spark-bar" x="185.3" y="19" width="16" height="13"/><rect class="spark-bar" x="235.8" y="19" width="16" height="13"/><rect class="spark-bar" x="252.6" y="19" width="16" height="13"/><rect class="spark-bar" x="336.8" y="19" width="16" height="13"/><rect class="spark-bar" x="353.7" y="19" width="16" height="13"/><rect class="spark-bar" x="421.1" y="19" width="16" height="13"/><rect class="spark-bar" x="488.4" y="19" width="16" height="13"/><rect class="spark-bar" x="505.3" y="19" width="16" height="13"/><rect class="spark-bar" x="538.9" y="19" width="16" height="13"/><rect class="spark-bar" x="589.5" y="19" width="16" height="13"/><rect class="spark-bar" x="623.2" y="19" width="16" height="13"/><rect class="spark-bar" x="707.4" y="19" width="16" height="13"/><rect class="spark-bar" x="741.1" y="19" width="16" height="13"/><rect class="spark-bar" x="757.9" y="19" width="16" height="13"/><rect class="spark-bar" x="808.4" y="19" width="16" height="13"/><rect class="spark-bar" x="825.3" y="6" width="16" height="26"/><rect class="spark-bar" x="858.9" y="19" width="16" height="13"/><rect class="spark-bar" x="875.8" y="19" width="16" height="13"/><rect class="spark-bar" x="892.6" y="19" width="16" height="13"/><rect class="spark-bar" x="909.5" y="6" width="16" height="26"/><rect class="spark-bar" x="926.3" y="19" width="16" height="13"/></svg><div class="brush-shade brush-shade-left" id="dt-shade-l" style="width:0%"></div><div class="brush-shade brush-shade-right" id="dt-shade-r" style="width:0%"></div><div class="brush-window" id="dt-brush-win" style="left:0%;width:100%"><button type="button" class="brush-handle brush-handle-w" id="dt-handle-w" aria-label="開始日を調整"></button><button type="button" class="brush-handle brush-handle-e" id="dt-handle-e" aria-label="終了日を調整"></button></div></div></section>
+<div class="section-head"><h2>branches and pull requests</h2><div class="section-actions"><button type="button" class="btn-small" data-collapse-target="lanes" data-collapse-action="expand">すべて展開</button><button type="button" class="btn-small" data-collapse-target="lanes" data-collapse-action="collapse">すべて折りたたむ</button></div></div>
+<div id="dt-lanes-list">
+<details class="repo-card" open data-repo="sample-user/vrc_sabatools"><summary class="repo-summary"><span class="repo-title"><span class="chevron" aria-hidden="true"></span><i class="repo-sw sw s1"></i><span class="repo-name">vrc_sabatools</span><span class="repo-meta muted" data-role="count">4 items</span></span><a class="gh-pill" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer" title="sample-user/vrc_sabatools を GitHub で開く">GitHub ↗</a></summary><div class="repo-body"><svg class="lanes" viewBox="0 0 960 144" role="img" aria-label="vrc_sabatools のスイムレーン">
 <line class="grid" x1="250" y1="24" x2="250" y2="144"/>
 <text class="axis" x="253" y="16">08-10</text>
 <line class="grid" x1="335.2" y1="24" x2="335.2" y2="144"/>
@@ -99,56 +239,56 @@ a { color: inherit; }
 <line class="grid" x1="846.6" y1="24" x2="846.6" y2="144"/>
 <text class="axis" x="849.6" y="16">09-28</text>
 <line class="grid" x1="931.8" y1="24" x2="931.8" y2="144"/>
-<a href="#item-sample-user__vrc_5Fsabatools__pr-12" class="lane merged">
+<a href="#item-sample-user__vrc_5Fsabatools__pr-12" class="lane merged" data-item-key="sample-user/vrc_sabatools/pr-12">
 <title>feat/mesh-utils #12 merged 08-10 .. 08-22 3 commits +364 -16</title>
 <rect class="lane-bg" x="0" y="24" width="960" height="28"/>
 <text class="branch" x="8" y="42">feat/mesh-utils</text>
 <text class="ref" x="242" y="42" text-anchor="end">#12</text>
 <path class="bar" d="M250,32H404.3Q408.3,32 408.3,36V40Q408.3,44 404.3,44H250Z"/>
-<circle class="commit" cx="256.1" cy="38" r="4"/>
-<circle class="commit" cx="304.8" cy="38" r="4"/>
-<circle class="commit" cx="390" cy="38" r="4"/>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-12" data-date="2026-08-10"><title>2026-08-10 0000000 feat: add mesh utility window +210 -4</title><circle class="commit-hit" cx="256.1" cy="38" r="8"/><circle class="commit" cx="256.1" cy="38" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-12" data-date="2026-08-14"><title>2026-08-14 0000000 feat: merge vertices by distance +96 -12</title><circle class="commit-hit" cx="304.8" cy="38" r="8"/><circle class="commit" cx="304.8" cy="38" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-12" data-date="2026-08-21"><title>2026-08-21 0000000 test: cover degenerate triangles +58 -0</title><circle class="commit-hit" cx="390" cy="38" r="8"/><circle class="commit" cx="390" cy="38" r="4"/></g>
 <text class="marker" x="414.3" y="42">M</text>
 </a>
-<a href="#item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin" class="lane branch">
+<a href="#item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin" class="lane branch" data-item-key="sample-user/vrc_sabatools/branch-exp-gpu-skin">
 <title>exp/gpu-skin - branch 08-18 .. 08-30 3 commits +490 -35</title>
 <rect class="lane-bg" x="0" y="52" width="960" height="28"/>
 <text class="branch" x="8" y="70">exp/gpu-skin</text>
 <text class="ref" x="242" y="70" text-anchor="end">-</text>
 <path class="bar" d="M347.4,60H505.7V72H347.4Z"/>
 <line class="idle" x1="505.7" y1="66" x2="944" y2="66"/>
-<circle class="commit" cx="353.5" cy="66" r="4"/>
-<circle class="commit" cx="438.7" cy="66" r="4"/>
-<circle class="commit" cx="499.6" cy="66" r="4"/>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/branch-exp-gpu-skin" data-date="2026-08-18"><title>2026-08-18 0000000 wip gpu skinning +300 -0</title><circle class="commit-hit" cx="353.5" cy="66" r="8"/><circle class="commit" cx="353.5" cy="66" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/branch-exp-gpu-skin" data-date="2026-08-25"><title>2026-08-25 0000000 wip compute shader +150 -20</title><circle class="commit-hit" cx="438.7" cy="66" r="8"/><circle class="commit" cx="438.7" cy="66" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/branch-exp-gpu-skin" data-date="2026-08-30"><title>2026-08-30 0000000 wip bind poses +40 -15</title><circle class="commit-hit" cx="499.6" cy="66" r="8"/><circle class="commit" cx="499.6" cy="66" r="4"/></g>
 <text class="marker" x="511.7" y="70">.</text>
 </a>
-<a href="#item-sample-user__vrc_5Fsabatools__pr-13" class="lane merged">
+<a href="#item-sample-user__vrc_5Fsabatools__pr-13" class="lane merged" data-item-key="sample-user/vrc_sabatools/pr-13">
 <title>fix/bone-rename #13 merged 08-24 .. 08-26 1 commit +14 -9</title>
 <rect class="lane-bg" x="0" y="80" width="960" height="28"/>
 <text class="branch" x="8" y="98">fix/bone-rename</text>
 <text class="ref" x="242" y="98" text-anchor="end">#13</text>
 <path class="bar" d="M420.5,88H453Q457,88 457,92V96Q457,100 453,100H420.5Z"/>
-<circle class="commit" cx="426.5" cy="94" r="4"/>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-13" data-date="2026-08-24"><title>2026-08-24 0000000 fix: keep bone names on duplicate +14 -9</title><circle class="commit-hit" cx="426.5" cy="94" r="8"/><circle class="commit" cx="426.5" cy="94" r="4"/></g>
 <text class="marker" x="463" y="98">M</text>
 </a>
-<a href="#item-sample-user__vrc_5Fsabatools__pr-15" class="lane open">
+<a href="#item-sample-user__vrc_5Fsabatools__pr-15" class="lane open" data-item-key="sample-user/vrc_sabatools/pr-15">
 <title>feat/world-bake #15 open 09-14 .. 10-03 7 commits +412 -88</title>
 <rect class="lane-bg" x="0" y="108" width="960" height="28"/>
 <text class="branch" x="8" y="126">feat/world-bake</text>
 <text class="ref" x="242" y="126" text-anchor="end">#15</text>
 <path class="bar" d="M676.1,116H915.6Q919.6,116 919.6,120V124Q919.6,128 915.6,128H676.1Z"/>
-<circle class="commit" cx="682.2" cy="122" r="4"/>
-<circle class="commit" cx="706.6" cy="122" r="4"/>
-<circle class="commit" cx="767.5" cy="122" r="4"/>
-<circle class="commit" cx="791.8" cy="122" r="4"/>
-<circle class="commit" cx="852.7" cy="122" r="4"/>
-<circle class="commit" cx="889.2" cy="122" r="4"/>
-<circle class="commit" cx="913.6" cy="122" r="4"/>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-09-14"><title>2026-09-14 0000000 feat: bake settings profile +120 -3</title><circle class="commit-hit" cx="682.2" cy="122" r="8"/><circle class="commit" cx="682.2" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-09-16"><title>2026-09-16 0000000 feat: apply profile to selected lights +88 -10</title><circle class="commit-hit" cx="706.6" cy="122" r="8"/><circle class="commit" cx="706.6" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-09-21"><title>2026-09-21 0000000 refactor: split bake window +40 -36</title><circle class="commit-hit" cx="767.5" cy="122" r="8"/><circle class="commit" cx="767.5" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-09-23"><title>2026-09-23 0000000 feat: batch apply +72 -8</title><circle class="commit-hit" cx="791.8" cy="122" r="8"/><circle class="commit" cx="791.8" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-09-28"><title>2026-09-28 0000000 fix: null reflection probe +12 -6</title><circle class="commit-hit" cx="852.7" cy="122" r="8"/><circle class="commit" cx="852.7" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-10-01"><title>2026-10-01 0000000 docs: bake profile usage +50 -0</title><circle class="commit-hit" cx="889.2" cy="122" r="8"/><circle class="commit" cx="889.2" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/vrc_sabatools/pr-15" data-date="2026-10-03"><title>2026-10-03 0000000 feat: dry-run report +30 -25</title><circle class="commit-hit" cx="913.6" cy="122" r="8"/><circle class="commit" cx="913.6" cy="122" r="4"/></g>
 <text class="marker" x="925.6" y="126">&gt;</text>
 <text class="headline" x="670.1" y="126" text-anchor="end">ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中…</text>
 </a>
-</svg></figure>
-<figure><figcaption>texloom</figcaption><svg class="lanes" viewBox="0 0 960 144" role="img" aria-label="texloom のスイムレーン">
+</svg></div></details>
+<details class="repo-card" open data-repo="sample-user/texloom"><summary class="repo-summary"><span class="repo-title"><span class="chevron" aria-hidden="true"></span><i class="repo-sw sw s2"></i><span class="repo-name">texloom</span><span class="repo-meta muted" data-role="count">4 items</span></span><a class="gh-pill" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer" title="sample-user/texloom を GitHub で開く">GitHub ↗</a></summary><div class="repo-body"><svg class="lanes" viewBox="0 0 960 144" role="img" aria-label="texloom のスイムレーン">
 <line class="grid" x1="250" y1="24" x2="250" y2="144"/>
 <text class="axis" x="253" y="16">08-10</text>
 <line class="grid" x1="335.2" y1="24" x2="335.2" y2="144"/>
@@ -166,55 +306,57 @@ a { color: inherit; }
 <line class="grid" x1="846.6" y1="24" x2="846.6" y2="144"/>
 <text class="axis" x="849.6" y="16">09-28</text>
 <line class="grid" x1="931.8" y1="24" x2="931.8" y2="144"/>
-<a href="#item-sample-user__texloom__pr-4" class="lane merged">
+<a href="#item-sample-user__texloom__pr-4" class="lane merged" data-item-key="sample-user/texloom/pr-4">
 <title>feat/noise-fbm #4 merged 08-31 .. 09-10 3 commits +253 -13</title>
 <rect class="lane-bg" x="0" y="24" width="960" height="28"/>
 <text class="branch" x="8" y="42">feat/noise-fbm</text>
 <text class="ref" x="242" y="42" text-anchor="end">#4</text>
 <path class="bar" d="M505.7,32H635.6Q639.6,32 639.6,36V40Q639.6,44 635.6,44H505.7Z"/>
-<circle class="commit" cx="511.8" cy="38" r="4"/>
-<circle class="commit" cx="560.5" cy="38" r="4"/>
-<circle class="commit" cx="621.4" cy="38" r="4"/>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-4" data-date="2026-08-31"><title>2026-08-31 0000000 feat: fbm noise node +180 -2</title><circle class="commit-hit" cx="511.8" cy="38" r="8"/><circle class="commit" cx="511.8" cy="38" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-4" data-date="2026-09-04"><title>2026-09-04 0000000 feat: octave controls +64 -8</title><circle class="commit-hit" cx="560.5" cy="38" r="8"/><circle class="commit" cx="560.5" cy="38" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-4" data-date="2026-09-09"><title>2026-09-09 0000000 fix: seed handling +9 -3</title><circle class="commit-hit" cx="621.4" cy="38" r="8"/><circle class="commit" cx="621.4" cy="38" r="4"/></g>
 <text class="marker" x="645.6" y="42">M</text>
 </a>
-<a href="#item-sample-user__texloom__pr-5" class="lane closed">
+<a href="#item-sample-user__texloom__pr-5" class="lane closed" data-item-key="sample-user/texloom/pr-5">
 <title>feat/export-png #5 closed 09-08 .. 09-12 2 commits +175 -5</title>
 <rect class="lane-bg" x="0" y="52" width="960" height="28"/>
 <text class="branch" x="8" y="70">feat/export-png</text>
 <text class="ref" x="242" y="70" text-anchor="end">#5</text>
 <path class="bar" d="M603.1,60H660Q664,60 664,64V68Q664,72 660,72H603.1Z"/>
-<circle class="commit" cx="609.2" cy="66" r="4"/>
-<circle class="commit" cx="645.7" cy="66" r="4"/>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-5" data-date="2026-09-08"><title>2026-09-08 0000000 feat: png exporter +140 -0</title><circle class="commit-hit" cx="609.2" cy="66" r="8"/><circle class="commit" cx="609.2" cy="66" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-5" data-date="2026-09-11"><title>2026-09-11 0000000 feat: 16-bit output +35 -5</title><circle class="commit-hit" cx="645.7" cy="66" r="8"/><circle class="commit" cx="645.7" cy="66" r="4"/></g>
 <text class="marker" x="670" y="70">X</text>
 </a>
-<a href="#item-sample-user__texloom__pr-7" class="lane open">
+<a href="#item-sample-user__texloom__pr-7" class="lane open" data-item-key="sample-user/texloom/pr-7">
 <title>feat/tiling #7 open 09-24 .. 10-04 5 commits +300 -25 (2 unpushed)</title>
 <rect class="lane-bg" x="0" y="80" width="960" height="28"/>
 <text class="branch" x="8" y="98">feat/tiling</text>
 <text class="ref" x="242" y="98" text-anchor="end">#7</text>
 <path class="bar" d="M797.9,88H927.8Q931.8,88 931.8,92V96Q931.8,100 927.8,100H797.9Z"/>
-<circle class="commit" cx="804" cy="94" r="4"/>
-<circle class="commit" cx="840.5" cy="94" r="4"/>
-<circle class="commit" cx="877" cy="94" r="4"/>
-<circle class="commit unpushed" cx="913.6" cy="94" r="4"/>
-<circle class="commit unpushed" cx="925.7" cy="94" r="4"/>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-7" data-date="2026-09-24"><title>2026-09-24 0000000 feat: tileable noise output +120 -8</title><circle class="commit-hit" cx="804" cy="94" r="8"/><circle class="commit" cx="804" cy="94" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-7" data-date="2026-09-27"><title>2026-09-27 0000000 feat: seam blending +66 -4</title><circle class="commit-hit" cx="840.5" cy="94" r="8"/><circle class="commit" cx="840.5" cy="94" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-7" data-date="2026-09-30"><title>2026-09-30 0000000 fix: boundary interpolation +18 -11</title><circle class="commit-hit" cx="877" cy="94" r="8"/><circle class="commit" cx="877" cy="94" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-7" data-date="2026-10-03"><title>2026-10-03 0000000 feat: preview tiling grid +44 -2 (unpushed)</title><circle class="commit-hit" cx="913.6" cy="94" r="8"/><circle class="commit unpushed" cx="913.6" cy="94" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/pr-7" data-date="2026-10-04"><title>2026-10-04 0000000 test: tiling seams +52 -0 (unpushed)</title><circle class="commit-hit" cx="925.7" cy="94" r="8"/><circle class="commit unpushed" cx="925.7" cy="94" r="4"/></g>
 <text class="marker" x="936" y="98">&gt;</text>
 <text class="headline" x="791.9" y="98" text-anchor="end">タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</text>
 </a>
-<a href="#item-sample-user__texloom__local-exp-scratch" class="lane local">
+<a href="#item-sample-user__texloom__local-exp-scratch" class="lane local" data-item-key="sample-user/texloom/local-exp-scratch">
 <title>exp/scratch - local 09-28 .. 10-02 2 commits +30 -20 (2 unpushed)</title>
 <rect class="lane-bg" x="0" y="108" width="960" height="28"/>
 <text class="branch" x="8" y="126">exp/scratch</text>
 <text class="ref" x="242" y="126" text-anchor="end">-</text>
 <path class="bar" d="M846.6,116H907.5V128H846.6Z"/>
 <line class="idle" x1="907.5" y1="122" x2="944" y2="122"/>
-<circle class="commit unpushed" cx="852.7" cy="122" r="4"/>
-<circle class="commit unpushed" cx="901.4" cy="122" r="4"/>
+<g class="commit-node" data-item-key="sample-user/texloom/local-exp-scratch" data-date="2026-09-28"><title>2026-09-28 0000000 wip: scratch buffer +25 -0 (unpushed)</title><circle class="commit-hit" cx="852.7" cy="122" r="8"/><circle class="commit unpushed" cx="852.7" cy="122" r="4"/></g>
+<g class="commit-node" data-item-key="sample-user/texloom/local-exp-scratch" data-date="2026-10-02"><title>2026-10-02 0000000 wip: scratch cleanup +5 -20 (unpushed)</title><circle class="commit-hit" cx="901.4" cy="122" r="8"/><circle class="commit unpushed" cx="901.4" cy="122" r="4"/></g>
 <text class="marker" x="913.5" y="126">L</text>
 </a>
-</svg></figure>
-<h2>weekly commits</h2>
-<figure><p class="legend"><span class="key"><i class="sw s1"></i>vrc_sabatools</span><span class="key"><i class="sw s2"></i>texloom</span></p><svg class="weekly" viewBox="0 0 960 180" role="img" aria-label="週次コミット数">
+</svg></div></details>
+</div>
+<p id="dt-lanes-empty" class="empty-msg muted" hidden>条件に一致する項目はありません。</p>
+<div class="section-head"><h2>weekly commits</h2></div>
+<figure><p class="legend"><span class="key"><i class="sw s1"></i><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">vrc_sabatools</a></span><span class="key"><i class="sw s2"></i><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">texloom</a></span></p><div id="dt-weekly-svg-wrap"><svg class="weekly" viewBox="0 0 960 180" role="img" aria-label="週次コミット数">
 <line class="grid" x1="48" y1="152" x2="944" y2="152"/>
 <text class="axis" x="42" y="156" text-anchor="end">0</text>
 <line class="grid" x1="48" y1="80" x2="944" y2="80"/>
@@ -222,51 +364,782 @@ a { color: inherit; }
 <line class="grid" x1="48" y1="8" x2="944" y2="8"/>
 <text class="axis" x="42" y="12" text-anchor="end">20</text>
 <text class="axis" x="97.8" y="170" text-anchor="middle">W33</text>
-<rect class="seg s1" x="85.8" y="87.2" width="24" height="64.8"><title>W33 vrc_sabatools: 9</title></rect>
+<rect class="seg s1" x="85.8" y="87.2" width="24" height="64.8" data-week="W33" data-week-range="2026-08-10 .. 2026-08-16" data-series="vrc_sabatools" data-count="9" data-total="9"><title>W33 vrc_sabatools: 9</title></rect>
 <text class="value" x="97.8" y="83.2" text-anchor="middle">9</text>
 <text class="axis" x="197.3" y="170" text-anchor="middle">W34</text>
-<rect class="seg s1" x="185.3" y="51.2" width="24" height="100.8"><title>W34 vrc_sabatools: 14</title></rect>
+<rect class="seg s1" x="185.3" y="51.2" width="24" height="100.8" data-week="W34" data-week-range="2026-08-17 .. 2026-08-23" data-series="vrc_sabatools" data-count="14" data-total="14"><title>W34 vrc_sabatools: 14</title></rect>
 <text class="value" x="197.3" y="47.2" text-anchor="middle">14</text>
 <text class="axis" x="296.9" y="170" text-anchor="middle">W35</text>
-<rect class="seg s1" x="284.9" y="108.8" width="24" height="43.2"><title>W35 vrc_sabatools: 6</title></rect>
-<rect class="seg s2" x="284.9" y="101.6" width="24" height="5.2"><title>W35 texloom: 1</title></rect>
+<rect class="seg s1" x="284.9" y="108.8" width="24" height="43.2" data-week="W35" data-week-range="2026-08-24 .. 2026-08-30" data-series="vrc_sabatools" data-count="6" data-total="7"><title>W35 vrc_sabatools: 6</title></rect>
+<rect class="seg s2" x="284.9" y="101.6" width="24" height="5.2" data-week="W35" data-week-range="2026-08-24 .. 2026-08-30" data-series="texloom" data-count="1" data-total="7"><title>W35 texloom: 1</title></rect>
 <text class="value" x="296.9" y="97.6" text-anchor="middle">7</text>
 <text class="axis" x="396.4" y="170" text-anchor="middle">W36</text>
-<rect class="seg s1" x="384.4" y="137.6" width="24" height="14.4"><title>W36 vrc_sabatools: 2</title></rect>
-<rect class="seg s2" x="384.4" y="51.2" width="24" height="84.4"><title>W36 texloom: 12</title></rect>
+<rect class="seg s1" x="384.4" y="137.6" width="24" height="14.4" data-week="W36" data-week-range="2026-08-31 .. 2026-09-06" data-series="vrc_sabatools" data-count="2" data-total="14"><title>W36 vrc_sabatools: 2</title></rect>
+<rect class="seg s2" x="384.4" y="51.2" width="24" height="84.4" data-week="W36" data-week-range="2026-08-31 .. 2026-09-06" data-series="texloom" data-count="12" data-total="14"><title>W36 texloom: 12</title></rect>
 <text class="value" x="396.4" y="47.2" text-anchor="middle">14</text>
 <text class="axis" x="496" y="170" text-anchor="middle">W37</text>
-<rect class="seg s1" x="484" y="144.8" width="24" height="7.2"><title>W37 vrc_sabatools: 1</title></rect>
-<rect class="seg s2" x="484" y="80" width="24" height="62.8"><title>W37 texloom: 9</title></rect>
+<rect class="seg s1" x="484" y="144.8" width="24" height="7.2" data-week="W37" data-week-range="2026-09-07 .. 2026-09-13" data-series="vrc_sabatools" data-count="1" data-total="10"><title>W37 vrc_sabatools: 1</title></rect>
+<rect class="seg s2" x="484" y="80" width="24" height="62.8" data-week="W37" data-week-range="2026-09-07 .. 2026-09-13" data-series="texloom" data-count="9" data-total="10"><title>W37 texloom: 9</title></rect>
 <text class="value" x="496" y="76" text-anchor="middle">10</text>
 <text class="axis" x="595.6" y="170" text-anchor="middle">W38</text>
-<rect class="seg s1" x="583.6" y="101.6" width="24" height="50.4"><title>W38 vrc_sabatools: 7</title></rect>
-<rect class="seg s2" x="583.6" y="87.2" width="24" height="12.4"><title>W38 texloom: 2</title></rect>
+<rect class="seg s1" x="583.6" y="101.6" width="24" height="50.4" data-week="W38" data-week-range="2026-09-14 .. 2026-09-20" data-series="vrc_sabatools" data-count="7" data-total="9"><title>W38 vrc_sabatools: 7</title></rect>
+<rect class="seg s2" x="583.6" y="87.2" width="24" height="12.4" data-week="W38" data-week-range="2026-09-14 .. 2026-09-20" data-series="texloom" data-count="2" data-total="9"><title>W38 texloom: 2</title></rect>
 <text class="value" x="595.6" y="83.2" text-anchor="middle">9</text>
 <text class="axis" x="695.1" y="170" text-anchor="middle">W39</text>
-<rect class="seg s1" x="683.1" y="72.8" width="24" height="79.2"><title>W39 vrc_sabatools: 11</title></rect>
-<rect class="seg s2" x="683.1" y="36.8" width="24" height="34"><title>W39 texloom: 5</title></rect>
+<rect class="seg s1" x="683.1" y="72.8" width="24" height="79.2" data-week="W39" data-week-range="2026-09-21 .. 2026-09-27" data-series="vrc_sabatools" data-count="11" data-total="16"><title>W39 vrc_sabatools: 11</title></rect>
+<rect class="seg s2" x="683.1" y="36.8" width="24" height="34" data-week="W39" data-week-range="2026-09-21 .. 2026-09-27" data-series="texloom" data-count="5" data-total="16"><title>W39 texloom: 5</title></rect>
 <text class="value" x="695.1" y="32.8" text-anchor="middle">16</text>
 <text class="axis" x="794.7" y="170" text-anchor="middle">W40</text>
-<rect class="seg s1" x="782.7" y="94.4" width="24" height="57.6"><title>W40 vrc_sabatools: 8</title></rect>
-<rect class="seg s2" x="782.7" y="22.4" width="24" height="70"><title>W40 texloom: 10</title></rect>
+<rect class="seg s1" x="782.7" y="94.4" width="24" height="57.6" data-week="W40" data-week-range="2026-09-28 .. 2026-10-04" data-series="vrc_sabatools" data-count="8" data-total="18"><title>W40 vrc_sabatools: 8</title></rect>
+<rect class="seg s2" x="782.7" y="22.4" width="24" height="70" data-week="W40" data-week-range="2026-09-28 .. 2026-10-04" data-series="texloom" data-count="10" data-total="18"><title>W40 texloom: 10</title></rect>
 <text class="value" x="794.7" y="18.4" text-anchor="middle">18</text>
 <text class="axis" x="894.2" y="170" text-anchor="middle">W41</text>
-<rect class="seg s1" x="882.2" y="130.4" width="24" height="21.6"><title>W41 vrc_sabatools: 3</title></rect>
-<rect class="seg s2" x="882.2" y="101.6" width="24" height="26.8"><title>W41 texloom: 4</title></rect>
+<rect class="seg s1" x="882.2" y="130.4" width="24" height="21.6" data-week="W41" data-week-range="2026-10-05 .. 2026-10-11" data-series="vrc_sabatools" data-count="3" data-total="7"><title>W41 vrc_sabatools: 3</title></rect>
+<rect class="seg s2" x="882.2" y="101.6" width="24" height="26.8" data-week="W41" data-week-range="2026-10-05 .. 2026-10-11" data-series="texloom" data-count="4" data-total="7"><title>W41 texloom: 4</title></rect>
 <text class="value" x="894.2" y="97.6" text-anchor="middle">7</text>
-</svg></figure>
-<details><summary>表で見る</summary><table class="weekly-table"><thead><tr><th>repo</th><th>W33</th><th>W34</th><th>W35</th><th>W36</th><th>W37</th><th>W38</th><th>W39</th><th>W40</th><th>W41</th><th>total</th></tr></thead><tbody><tr><th scope="row">vrc_sabatools</th><td class="num">9</td><td class="num">14</td><td class="num">6</td><td class="num">2</td><td class="num">1</td><td class="num">7</td><td class="num">11</td><td class="num">8</td><td class="num">3</td><td class="num">61</td></tr><tr><th scope="row">texloom</th><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">12</td><td class="num">9</td><td class="num">2</td><td class="num">5</td><td class="num">10</td><td class="num">4</td><td class="num">43</td></tr></tbody></table></details>
-<h2>items</h2>
-<table class="items"><thead><tr><th>repo</th><th>branch</th><th>ref</th><th>state</th><th>period</th><th>commits</th><th>+/-</th><th>comments</th><th>review</th><th>開発</th></tr></thead><tbody><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-12">feat/mesh-utils</a></td><td>#12</td><td><span class="state merged">M merged</span></td><td>08-10 .. 08-22</td><td class="num">3</td><td class="num">+364 -16</td><td class="num">3</td><td>APPROVED</td><td></td></tr><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin">exp/gpu-skin</a></td><td>-</td><td><span class="state branch">. branch</span></td><td>08-18 .. 08-30</td><td class="num">3</td><td class="num">+490 -35</td><td class="num"></td><td></td><td></td></tr><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-13">fix/bone-rename</a></td><td>#13</td><td><span class="state merged">M merged</span></td><td>08-24 .. 08-26</td><td class="num">1</td><td class="num">+14 -9</td><td class="num">1</td><td>APPROVED</td><td></td></tr><tr><td>vrc_sabatools</td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-15">feat/world-bake</a></td><td>#15</td><td><span class="state open">&gt; open</span></td><td>09-14 .. 10-03</td><td class="num">7</td><td class="num">+412 -88</td><td class="num">5</td><td>REVIEW_REQUIRED</td><td>ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。</td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__pr-4">feat/noise-fbm</a></td><td>#4</td><td><span class="state merged">M merged</span></td><td>08-31 .. 09-10</td><td class="num">3</td><td class="num">+253 -13</td><td class="num">2</td><td>APPROVED</td><td></td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__pr-5">feat/export-png</a></td><td>#5</td><td><span class="state closed">X closed</span></td><td>09-08 .. 09-12</td><td class="num">2</td><td class="num">+175 -5</td><td class="num">4</td><td>CHANGES_REQUESTED</td><td></td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__pr-7">feat/tiling</a></td><td>#7</td><td><span class="state open">&gt; open</span></td><td>09-24 .. 10-04</td><td class="num">5</td><td class="num">+300 -25</td><td class="num">5</td><td></td><td>タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</td></tr><tr><td>texloom</td><td><a href="#item-sample-user__texloom__local-exp-scratch">exp/scratch</a></td><td>-</td><td><span class="state local">L local</span></td><td>09-28 .. 10-02</td><td class="num">2</td><td class="num">+30 -20</td><td class="num"></td><td></td><td></td></tr></tbody></table>
-<h2>details</h2>
-<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-12"><h3><span class="state merged">M</span> feat/mesh-utils <span class="muted">#12 merged 08-10 .. 08-22 3 commits +364 -16</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd>Mesh utility window</dd><dt>comments</dt><dd>3</dd><dt>review</dt><dd>APPROVED</dd><dt>closes</dt><dd>#9</dd><dt>commit types</dt><dd>feat 2, test 1</dd><dt>paths</dt><dd>Editor/Mesh, Tests</dd></dl><details><summary>commits (3)</summary><ul><li><code>0000000</code> 2026-08-10 feat: add mesh utility window <span class="muted">+210 -4</span></li><li><code>0000000</code> 2026-08-14 feat: merge vertices by distance <span class="muted">+96 -12</span></li><li><code>0000000</code> 2026-08-21 test: cover degenerate triangles <span class="muted">+58 -0</span></li></ul></details></section>
-<section class="item" id="item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin"><h3><span class="state branch">.</span> exp/gpu-skin <span class="muted">- branch 08-18 .. 08-30 3 commits +490 -35</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>3 / 25</dd><dt>commit types</dt><dd>other 3</dd><dt>paths</dt><dd>Runtime/Skinning</dd></dl><details><summary>commits (3)</summary><ul><li><code>0000000</code> 2026-08-18 wip gpu skinning <span class="muted">+300 -0</span></li><li><code>0000000</code> 2026-08-25 wip compute shader <span class="muted">+150 -20</span></li><li><code>0000000</code> 2026-08-30 wip bind poses <span class="muted">+40 -15</span></li></ul></details></section>
-<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-13"><h3><span class="state merged">M</span> fix/bone-rename <span class="muted">#13 merged 08-24 .. 08-26 1 commit +14 -9</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd>Keep bone names on duplicate</dd><dt>comments</dt><dd>1</dd><dt>review</dt><dd>APPROVED</dd><dt>commit types</dt><dd>fix 1</dd><dt>paths</dt><dd>Editor/Armature</dd></dl><details><summary>commits (1)</summary><ul><li><code>0000000</code> 2026-08-24 fix: keep bone names on duplicate <span class="muted">+14 -9</span></li></ul></details></section>
-<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-15"><h3><span class="state open">&gt;</span> feat/world-bake <span class="muted">#15 open 09-14 .. 10-03 7 commits +412 -88</span></h3><dl><dt>repo</dt><dd>sample-user/vrc_sabatools</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>7 / 2</dd><dt>title</dt><dd>World bake profile</dd><dt>comments</dt><dd>5</dd><dt>review</dt><dd>REVIEW_REQUIRED</dd><dt>closes</dt><dd>#14, #16</dd><dt>commit types</dt><dd>feat 4, docs 1, fix 1, refactor 1</dd><dt>paths</dt><dd>Editor/Bake, Docs</dd></dl><p class="summary"><b>開発</b> ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。</p><p class="summary"><b>議論</b> 既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。</p><p class="muted">summary by agent-sample</p><details><summary>commits (7)</summary><ul><li><code>0000000</code> 2026-09-14 feat: bake settings profile <span class="muted">+120 -3</span></li><li><code>0000000</code> 2026-09-16 feat: apply profile to selected lights <span class="muted">+88 -10</span></li><li><code>0000000</code> 2026-09-21 refactor: split bake window <span class="muted">+40 -36</span></li><li><code>0000000</code> 2026-09-23 feat: batch apply <span class="muted">+72 -8</span></li><li><code>0000000</code> 2026-09-28 fix: null reflection probe <span class="muted">+12 -6</span></li><li><code>0000000</code> 2026-10-01 docs: bake profile usage <span class="muted">+50 -0</span></li><li><code>0000000</code> 2026-10-03 feat: dry-run report <span class="muted">+30 -25</span></li></ul></details></section>
-<section class="item" id="item-sample-user__texloom__pr-4"><h3><span class="state merged">M</span> feat/noise-fbm <span class="muted">#4 merged 08-31 .. 09-10 3 commits +253 -13</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd>FBM noise node</dd><dt>comments</dt><dd>2</dd><dt>review</dt><dd>APPROVED</dd><dt>commit types</dt><dd>feat 2, fix 1</dd><dt>paths</dt><dd>src/noise, tests</dd></dl><details><summary>commits (3)</summary><ul><li><code>0000000</code> 2026-08-31 feat: fbm noise node <span class="muted">+180 -2</span></li><li><code>0000000</code> 2026-09-04 feat: octave controls <span class="muted">+64 -8</span></li><li><code>0000000</code> 2026-09-09 fix: seed handling <span class="muted">+9 -3</span></li></ul></details></section>
-<section class="item" id="item-sample-user__texloom__pr-5"><h3><span class="state closed">X</span> feat/export-png <span class="muted">#5 closed 09-08 .. 09-12 2 commits +175 -5</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>2 / 14</dd><dt>title</dt><dd>PNG exporter</dd><dt>comments</dt><dd>4</dd><dt>review</dt><dd>CHANGES_REQUESTED</dd><dt>commit types</dt><dd>feat 2</dd><dt>paths</dt><dd>src/export</dd></dl><details><summary>commits (2)</summary><ul><li><code>0000000</code> 2026-09-08 feat: png exporter <span class="muted">+140 -0</span></li><li><code>0000000</code> 2026-09-11 feat: 16-bit output <span class="muted">+35 -5</span></li></ul></details></section>
-<section class="item" id="item-sample-user__texloom__pr-7"><h3><span class="state open">&gt;</span> feat/tiling <span class="muted">#7 open 09-24 .. 10-04 5 commits +300 -25 (2 unpushed)</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>github, local</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>5 / 2</dd><dt>title</dt><dd>Tileable noise</dd><dt>comments</dt><dd>5</dd><dt>closes</dt><dd>#12</dd><dt>commit types</dt><dd>feat 3, fix 1, test 1</dd><dt>paths</dt><dd>src/tiling, tests</dd></dl><p class="summary"><b>開発</b> タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</p><p class="summary"><b>議論</b> 境界の補間方式が未決。</p><details><summary>commits (5)</summary><ul><li><code>0000000</code> 2026-09-24 feat: tileable noise output <span class="muted">+120 -8</span></li><li><code>0000000</code> 2026-09-27 feat: seam blending <span class="muted">+66 -4</span></li><li><code>0000000</code> 2026-09-30 fix: boundary interpolation <span class="muted">+18 -11</span></li><li><code>0000000</code> 2026-10-03 feat: preview tiling grid <span class="muted">+44 -2 (unpushed)</span></li><li><code>0000000</code> 2026-10-04 test: tiling seams <span class="muted">+52 -0 (unpushed)</span></li></ul></details></section>
-<section class="item" id="item-sample-user__texloom__local-exp-scratch"><h3><span class="state local">L</span> exp/scratch <span class="muted">- local 09-28 .. 10-02 2 commits +30 -20 (2 unpushed)</span></h3><dl><dt>repo</dt><dd>sample-user/texloom</dd><dt>sources</dt><dd>local</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>2 / 0</dd><dt>commit types</dt><dd>other 2</dd><dt>paths</dt><dd>src/scratch</dd></dl><details><summary>commits (2)</summary><ul><li><code>0000000</code> 2026-09-28 wip: scratch buffer <span class="muted">+25 -0 (unpushed)</span></li><li><code>0000000</code> 2026-10-02 wip: scratch cleanup <span class="muted">+5 -20 (unpushed)</span></li></ul></details></section>
+</svg></div></figure>
+<details><summary>表で見る</summary><div class="table-wrap"><table class="weekly-table"><thead id="dt-weekly-thead"><tr><th>repo</th><th>W33</th><th>W34</th><th>W35</th><th>W36</th><th>W37</th><th>W38</th><th>W39</th><th>W40</th><th>W41</th><th>total</th></tr></thead><tbody id="dt-weekly-tbody"><tr><th scope="row"><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">vrc_sabatools</a></th><td class="num">9</td><td class="num">14</td><td class="num">6</td><td class="num">2</td><td class="num">1</td><td class="num">7</td><td class="num">11</td><td class="num">8</td><td class="num">3</td><td class="num">61</td></tr><tr><th scope="row"><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">texloom</a></th><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">12</td><td class="num">9</td><td class="num">2</td><td class="num">5</td><td class="num">10</td><td class="num">4</td><td class="num">43</td></tr></tbody></table></div></details>
+<div class="section-head"><h2>items</h2></div>
+<div class="table-wrap"><table class="items"><thead><tr><th>repo</th><th>branch</th><th>ref</th><th>state</th><th>period</th><th>commits</th><th>+/-</th><th>comments</th><th>review</th><th>開発</th></tr></thead><tbody><tr data-item-key="sample-user/vrc_sabatools/pr-12"><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">vrc_sabatools</a></td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-12">feat/mesh-utils</a></td><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/12" target="_blank" rel="noopener noreferrer">#12</a></td><td><span class="state merged">M merged</span></td><td>08-10 .. 08-22</td><td class="num">3</td><td class="num">+364 -16</td><td class="num">3</td><td>APPROVED</td><td></td></tr><tr data-item-key="sample-user/vrc_sabatools/branch-exp-gpu-skin"><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">vrc_sabatools</a></td><td><a href="#item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin">exp/gpu-skin</a></td><td>-</td><td><span class="state branch">. branch</span></td><td>08-18 .. 08-30</td><td class="num">3</td><td class="num">+490 -35</td><td class="num"></td><td></td><td></td></tr><tr data-item-key="sample-user/vrc_sabatools/pr-13"><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">vrc_sabatools</a></td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-13">fix/bone-rename</a></td><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/13" target="_blank" rel="noopener noreferrer">#13</a></td><td><span class="state merged">M merged</span></td><td>08-24 .. 08-26</td><td class="num">1</td><td class="num">+14 -9</td><td class="num">1</td><td>APPROVED</td><td></td></tr><tr data-item-key="sample-user/vrc_sabatools/pr-15"><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">vrc_sabatools</a></td><td><a href="#item-sample-user__vrc_5Fsabatools__pr-15">feat/world-bake</a></td><td><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/15" target="_blank" rel="noopener noreferrer">#15</a></td><td><span class="state open">&gt; open</span></td><td>09-14 .. 10-03</td><td class="num">7</td><td class="num">+412 -88</td><td class="num">5</td><td>REVIEW_REQUIRED</td><td>ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。</td></tr><tr data-item-key="sample-user/texloom/pr-4"><td><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">texloom</a></td><td><a href="#item-sample-user__texloom__pr-4">feat/noise-fbm</a></td><td><a class="ext-link" href="https://github.com/sample-user/texloom/pull/4" target="_blank" rel="noopener noreferrer">#4</a></td><td><span class="state merged">M merged</span></td><td>08-31 .. 09-10</td><td class="num">3</td><td class="num">+253 -13</td><td class="num">2</td><td>APPROVED</td><td></td></tr><tr data-item-key="sample-user/texloom/pr-5"><td><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">texloom</a></td><td><a href="#item-sample-user__texloom__pr-5">feat/export-png</a></td><td><a class="ext-link" href="https://github.com/sample-user/texloom/pull/5" target="_blank" rel="noopener noreferrer">#5</a></td><td><span class="state closed">X closed</span></td><td>09-08 .. 09-12</td><td class="num">2</td><td class="num">+175 -5</td><td class="num">4</td><td>CHANGES_REQUESTED</td><td></td></tr><tr data-item-key="sample-user/texloom/pr-7"><td><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">texloom</a></td><td><a href="#item-sample-user__texloom__pr-7">feat/tiling</a></td><td><a class="ext-link" href="https://github.com/sample-user/texloom/pull/7" target="_blank" rel="noopener noreferrer">#7</a></td><td><span class="state open">&gt; open</span></td><td>09-24 .. 10-04</td><td class="num">5</td><td class="num">+300 -25</td><td class="num">5</td><td></td><td>タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</td></tr><tr data-item-key="sample-user/texloom/local-exp-scratch"><td><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">texloom</a></td><td><a href="#item-sample-user__texloom__local-exp-scratch">exp/scratch</a></td><td>-</td><td><span class="state local">L local</span></td><td>09-28 .. 10-02</td><td class="num">2</td><td class="num">+30 -20</td><td class="num"></td><td></td><td></td></tr></tbody></table></div>
+<p id="dt-items-empty" class="empty-msg muted" hidden>条件に一致する項目はありません。</p>
+<div class="section-head"><h2>details</h2><div class="section-actions"><button type="button" class="btn-small" data-collapse-target="details" data-collapse-action="expand">すべて展開</button><button type="button" class="btn-small" data-collapse-target="details" data-collapse-action="collapse">すべて折りたたむ</button></div></div>
+<div id="dt-details-list">
+<details class="repo-card repo-details-group" open data-repo="sample-user/vrc_sabatools"><summary class="repo-summary"><span class="repo-title"><span class="chevron" aria-hidden="true"></span><i class="repo-sw sw s1"></i><span class="repo-name">vrc_sabatools</span><span class="repo-meta muted" data-role="count">4 items</span></span><a class="gh-pill" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer" title="sample-user/vrc_sabatools を GitHub で開く">GitHub ↗</a></summary><div class="repo-details-body">
+<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-12" data-item-key="sample-user/vrc_sabatools/pr-12"><h3><span class="state merged">M</span> feat/mesh-utils <span class="muted"><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/12" target="_blank" rel="noopener noreferrer">#12</a> merged 08-10 .. 08-22 3 commits +364 -16</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">sample-user/vrc_sabatools</a></dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001203" target="_blank" rel="noopener noreferrer"><code>000000000000</code></a></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/12" target="_blank" rel="noopener noreferrer">Mesh utility window</a></dd><dt>comments</dt><dd>3</dd><dt>review</dt><dd>APPROVED</dd><dt>closes</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/issues/9" target="_blank" rel="noopener noreferrer">#9</a></dd><dt>commit types</dt><dd>feat 2, test 1</dd><dt>paths</dt><dd>Editor/Mesh, Tests</dd></dl><details class="item-commits"><summary>commits (3)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001201" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-10 feat: add mesh utility window <span class="muted">+210 -4</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001202" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-14 feat: merge vertices by distance <span class="muted">+96 -12</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001203" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-21 test: cover degenerate triangles <span class="muted">+58 -0</span></li></ul></details></section>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin" data-item-key="sample-user/vrc_sabatools/branch-exp-gpu-skin"><h3><span class="state branch">.</span> <a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/tree/exp/gpu-skin" target="_blank" rel="noopener noreferrer">exp/gpu-skin</a> <span class="muted">- branch 08-18 .. 08-30 3 commits +490 -35</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">sample-user/vrc_sabatools</a></dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000002003" target="_blank" rel="noopener noreferrer"><code>000000000000</code></a></dd><dt>ahead / behind</dt><dd>3 / 25</dd><dt>commit types</dt><dd>other 3</dd><dt>paths</dt><dd>Runtime/Skinning</dd></dl><details class="item-commits"><summary>commits (3)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000002001" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-18 wip gpu skinning <span class="muted">+300 -0</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000002002" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-25 wip compute shader <span class="muted">+150 -20</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000002003" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-30 wip bind poses <span class="muted">+40 -15</span></li></ul></details></section>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-13" data-item-key="sample-user/vrc_sabatools/pr-13"><h3><span class="state merged">M</span> fix/bone-rename <span class="muted"><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/13" target="_blank" rel="noopener noreferrer">#13</a> merged 08-24 .. 08-26 1 commit +14 -9</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">sample-user/vrc_sabatools</a></dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001301" target="_blank" rel="noopener noreferrer"><code>000000000000</code></a></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/13" target="_blank" rel="noopener noreferrer">Keep bone names on duplicate</a></dd><dt>comments</dt><dd>1</dd><dt>review</dt><dd>APPROVED</dd><dt>commit types</dt><dd>fix 1</dd><dt>paths</dt><dd>Editor/Armature</dd></dl><details class="item-commits"><summary>commits (1)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001301" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-24 fix: keep bone names on duplicate <span class="muted">+14 -9</span></li></ul></details></section>
+<section class="item" id="item-sample-user__vrc_5Fsabatools__pr-15" data-item-key="sample-user/vrc_sabatools/pr-15"><h3><span class="state open">&gt;</span> feat/world-bake <span class="muted"><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/15" target="_blank" rel="noopener noreferrer">#15</a> open 09-14 .. 10-03 7 commits +412 -88</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools" target="_blank" rel="noopener noreferrer">sample-user/vrc_sabatools</a></dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001507" target="_blank" rel="noopener noreferrer"><code>000000000000</code></a></dd><dt>ahead / behind</dt><dd>7 / 2</dd><dt>title</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/pull/15" target="_blank" rel="noopener noreferrer">World bake profile</a></dd><dt>comments</dt><dd>5</dd><dt>review</dt><dd>REVIEW_REQUIRED</dd><dt>closes</dt><dd><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/issues/14" target="_blank" rel="noopener noreferrer">#14</a>, <a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/issues/16" target="_blank" rel="noopener noreferrer">#16</a></dd><dt>commit types</dt><dd>feat 4, docs 1, fix 1, refactor 1</dd><dt>paths</dt><dd>Editor/Bake, Docs</dd></dl><p class="summary"><b>開発</b> ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。</p><p class="summary"><b>議論</b> 既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。</p><p class="muted">summary by agent-sample</p><details class="item-commits"><summary>commits (7)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001501" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-14 feat: bake settings profile <span class="muted">+120 -3</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001502" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-16 feat: apply profile to selected lights <span class="muted">+88 -10</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001503" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-21 refactor: split bake window <span class="muted">+40 -36</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001504" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-23 feat: batch apply <span class="muted">+72 -8</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001505" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-28 fix: null reflection probe <span class="muted">+12 -6</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001506" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-10-01 docs: bake profile usage <span class="muted">+50 -0</span></li><li><a class="ext-link" href="https://github.com/sample-user/vrc_sabatools/commit/0000000000000000000000000000000000001507" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-10-03 feat: dry-run report <span class="muted">+30 -25</span></li></ul></details></section>
+</div></details>
+<details class="repo-card repo-details-group" open data-repo="sample-user/texloom"><summary class="repo-summary"><span class="repo-title"><span class="chevron" aria-hidden="true"></span><i class="repo-sw sw s2"></i><span class="repo-name">texloom</span><span class="repo-meta muted" data-role="count">4 items</span></span><a class="gh-pill" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer" title="sample-user/texloom を GitHub で開く">GitHub ↗</a></summary><div class="repo-details-body">
+<section class="item" id="item-sample-user__texloom__pr-4" data-item-key="sample-user/texloom/pr-4"><h3><span class="state merged">M</span> feat/noise-fbm <span class="muted"><a class="ext-link" href="https://github.com/sample-user/texloom/pull/4" target="_blank" rel="noopener noreferrer">#4</a> merged 08-31 .. 09-10 3 commits +253 -13</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">sample-user/texloom</a></dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000403" target="_blank" rel="noopener noreferrer"><code>000000000000</code></a></dd><dt>ahead / behind</dt><dd>0 / 0</dd><dt>title</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom/pull/4" target="_blank" rel="noopener noreferrer">FBM noise node</a></dd><dt>comments</dt><dd>2</dd><dt>review</dt><dd>APPROVED</dd><dt>commit types</dt><dd>feat 2, fix 1</dd><dt>paths</dt><dd>src/noise, tests</dd></dl><details class="item-commits"><summary>commits (3)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000401" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-08-31 feat: fbm noise node <span class="muted">+180 -2</span></li><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000402" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-04 feat: octave controls <span class="muted">+64 -8</span></li><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000403" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-09 fix: seed handling <span class="muted">+9 -3</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__pr-5" data-item-key="sample-user/texloom/pr-5"><h3><span class="state closed">X</span> feat/export-png <span class="muted"><a class="ext-link" href="https://github.com/sample-user/texloom/pull/5" target="_blank" rel="noopener noreferrer">#5</a> closed 09-08 .. 09-12 2 commits +175 -5</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">sample-user/texloom</a></dd><dt>sources</dt><dd>github</dd><dt>head</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000502" target="_blank" rel="noopener noreferrer"><code>000000000000</code></a></dd><dt>ahead / behind</dt><dd>2 / 14</dd><dt>title</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom/pull/5" target="_blank" rel="noopener noreferrer">PNG exporter</a></dd><dt>comments</dt><dd>4</dd><dt>review</dt><dd>CHANGES_REQUESTED</dd><dt>commit types</dt><dd>feat 2</dd><dt>paths</dt><dd>src/export</dd></dl><details class="item-commits"><summary>commits (2)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000501" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-08 feat: png exporter <span class="muted">+140 -0</span></li><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000502" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-11 feat: 16-bit output <span class="muted">+35 -5</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__pr-7" data-item-key="sample-user/texloom/pr-7"><h3><span class="state open">&gt;</span> feat/tiling <span class="muted"><a class="ext-link" href="https://github.com/sample-user/texloom/pull/7" target="_blank" rel="noopener noreferrer">#7</a> open 09-24 .. 10-04 5 commits +300 -25 (2 unpushed)</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">sample-user/texloom</a></dd><dt>sources</dt><dd>github, local</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>5 / 2</dd><dt>title</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom/pull/7" target="_blank" rel="noopener noreferrer">Tileable noise</a></dd><dt>comments</dt><dd>5</dd><dt>closes</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom/issues/12" target="_blank" rel="noopener noreferrer">#12</a></dd><dt>commit types</dt><dd>feat 3, fix 1, test 1</dd><dt>paths</dt><dd>src/tiling, tests</dd></dl><p class="summary"><b>開発</b> タイリング可能なノイズ出力を追加。src/tiling 配下が中心。</p><p class="summary"><b>議論</b> 境界の補間方式が未決。</p><details class="item-commits"><summary>commits (5)</summary><ul><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000701" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-24 feat: tileable noise output <span class="muted">+120 -8</span></li><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000702" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-27 feat: seam blending <span class="muted">+66 -4</span></li><li><a class="ext-link" href="https://github.com/sample-user/texloom/commit/0000000000000000000000000000000000000703" target="_blank" rel="noopener noreferrer"><code>0000000</code></a> 2026-09-30 fix: boundary interpolation <span class="muted">+18 -11</span></li><li><code>0000000</code> 2026-10-03 feat: preview tiling grid <span class="muted">+44 -2 (unpushed)</span></li><li><code>0000000</code> 2026-10-04 test: tiling seams <span class="muted">+52 -0 (unpushed)</span></li></ul></details></section>
+<section class="item" id="item-sample-user__texloom__local-exp-scratch" data-item-key="sample-user/texloom/local-exp-scratch"><h3><span class="state local">L</span> exp/scratch <span class="muted">- local 09-28 .. 10-02 2 commits +30 -20 (2 unpushed)</span></h3><dl><dt>repo</dt><dd><a class="ext-link" href="https://github.com/sample-user/texloom" target="_blank" rel="noopener noreferrer">sample-user/texloom</a></dd><dt>sources</dt><dd>local</dd><dt>head</dt><dd><code>000000000000</code></dd><dt>ahead / behind</dt><dd>2 / 0</dd><dt>commit types</dt><dd>other 2</dd><dt>paths</dt><dd>src/scratch</dd></dl><details class="item-commits"><summary>commits (2)</summary><ul><li><code>0000000</code> 2026-09-28 wip: scratch buffer <span class="muted">+25 -0 (unpushed)</span></li><li><code>0000000</code> 2026-10-02 wip: scratch cleanup <span class="muted">+5 -20 (unpushed)</span></li></ul></details></section>
+</div></details>
+</div>
+<p id="dt-details-empty" class="empty-msg muted" hidden>条件に一致する項目はありません。</p>
+<footer class="report-footer"><span>sample-user/* · 2026-08-10 .. 2026-10-05</span><span>Generated by <a class="ext-link" href="https://github.com/sabas0ba/dev-trend" target="_blank" rel="noopener noreferrer">sabas0ba/dev-trend</a></span></footer>
+<div id="dt-tooltip" class="dt-tooltip" role="tooltip" hidden></div>
+<script type="application/json" id="devtrend-data">{"range":{"start":"2026-08-10","end":"2026-10-05"},"repos":[{"id":"sample-user/vrc_sabatools","label":"vrc_sabatools","url":"https://github.com/sample-user/vrc_sabatools","weekly":{"2026-08-10":9,"2026-08-17":14,"2026-08-24":6,"2026-08-31":2,"2026-09-07":1,"2026-09-14":7,"2026-09-21":11,"2026-09-28":8,"2026-10-05":3},"items":[{"key":"sample-user/vrc_sabatools/pr-12","htmlId":"item-sample-user__vrc_5Fsabatools__pr-12","branch":"feat/mesh-utils","ref":"#12","prTitle":"Mesh utility window","state":"merged","symbol":"M","hasPr":true,"start":"2026-08-10","end":"2026-08-22","additions":364,"deletions":16,"unpushedCount":0,"ahead":0,"behind":0,"development":null,"discussion":null,"extractText":"types: feat 2, test 1 | paths: Editor/Mesh, Tests | comments 3 | review APPROVED | ahead 0 / behind 0","searchText":"sample-user/vrc_sabatools vrc_sabatools feat/mesh-utils #12 merged 000000000000 mesh utility window approved #9 editor/mesh tests feat test 000000000000 feat: add mesh utility window 000000000000 feat: merge vertices by distance 000000000000 test: cover degenerate triangles","commits":[{"sha":"0000000","date":"2026-08-10","subject":"feat: add mesh utility window","additions":210,"deletions":4,"pushed":true},{"sha":"0000000","date":"2026-08-14","subject":"feat: merge vertices by distance","additions":96,"deletions":12,"pushed":true},{"sha":"0000000","date":"2026-08-21","subject":"test: cover degenerate triangles","additions":58,"deletions":0,"pushed":true}]},{"key":"sample-user/vrc_sabatools/branch-exp-gpu-skin","htmlId":"item-sample-user__vrc_5Fsabatools__branch-exp-gpu-skin","branch":"exp/gpu-skin","ref":"-","prTitle":null,"state":"branch","symbol":".","hasPr":false,"start":"2026-08-18","end":"2026-08-30","additions":490,"deletions":35,"unpushedCount":0,"ahead":3,"behind":25,"development":null,"discussion":null,"extractText":"types: other 3 | paths: Runtime/Skinning | ahead 3 / behind 25","searchText":"sample-user/vrc_sabatools vrc_sabatools exp/gpu-skin - branch 000000000000 runtime/skinning other 000000000000 wip gpu skinning 000000000000 wip compute shader 000000000000 wip bind poses","commits":[{"sha":"0000000","date":"2026-08-18","subject":"wip gpu skinning","additions":300,"deletions":0,"pushed":true},{"sha":"0000000","date":"2026-08-25","subject":"wip compute shader","additions":150,"deletions":20,"pushed":true},{"sha":"0000000","date":"2026-08-30","subject":"wip bind poses","additions":40,"deletions":15,"pushed":true}]},{"key":"sample-user/vrc_sabatools/pr-13","htmlId":"item-sample-user__vrc_5Fsabatools__pr-13","branch":"fix/bone-rename","ref":"#13","prTitle":"Keep bone names on duplicate","state":"merged","symbol":"M","hasPr":true,"start":"2026-08-24","end":"2026-08-26","additions":14,"deletions":9,"unpushedCount":0,"ahead":0,"behind":0,"development":null,"discussion":null,"extractText":"types: fix 1 | paths: Editor/Armature | comments 1 | review APPROVED | ahead 0 / behind 0","searchText":"sample-user/vrc_sabatools vrc_sabatools fix/bone-rename #13 merged 000000000000 keep bone names on duplicate approved editor/armature fix 000000000000 fix: keep bone names on duplicate","commits":[{"sha":"0000000","date":"2026-08-24","subject":"fix: keep bone names on duplicate","additions":14,"deletions":9,"pushed":true}]},{"key":"sample-user/vrc_sabatools/pr-15","htmlId":"item-sample-user__vrc_5Fsabatools__pr-15","branch":"feat/world-bake","ref":"#15","prTitle":"World bake profile","state":"open","symbol":"\u003e","hasPr":true,"start":"2026-09-14","end":"2026-10-03","additions":412,"deletions":88,"unpushedCount":0,"ahead":7,"behind":2,"development":"ワールド用ライトベイク設定の一括適用を追加。Editor/Bake 配下が中心。","discussion":"既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。","extractText":"types: feat 4, docs 1, fix 1, refactor 1 | paths: Editor/Bake, Docs | comments 5 | review REVIEW_REQUIRED | ahead 7 / behind 2","searchText":"sample-user/vrc_sabatools vrc_sabatools feat/world-bake #15 open 000000000000 world bake profile review_required #14 #16 ワールド用ライトベイク設定の一括適用を追加。editor/bake 配下が中心。 既存設定を上書きするかの扱いが未決。dry-run 追加の提案あり (コメント 5 件)。 editor/bake docs feat fix refactor docs 000000000000 feat: bake settings profile 000000000000 feat: apply profile to selected lights 000000000000 refactor: split bake window 000000000000 feat: batch apply 000000000000 fix: null reflection probe 000000000000 docs: bake profile usage 000000000000 feat: dry-run report","commits":[{"sha":"0000000","date":"2026-09-14","subject":"feat: bake settings profile","additions":120,"deletions":3,"pushed":true},{"sha":"0000000","date":"2026-09-16","subject":"feat: apply profile to selected lights","additions":88,"deletions":10,"pushed":true},{"sha":"0000000","date":"2026-09-21","subject":"refactor: split bake window","additions":40,"deletions":36,"pushed":true},{"sha":"0000000","date":"2026-09-23","subject":"feat: batch apply","additions":72,"deletions":8,"pushed":true},{"sha":"0000000","date":"2026-09-28","subject":"fix: null reflection probe","additions":12,"deletions":6,"pushed":true},{"sha":"0000000","date":"2026-10-01","subject":"docs: bake profile usage","additions":50,"deletions":0,"pushed":true},{"sha":"0000000","date":"2026-10-03","subject":"feat: dry-run report","additions":30,"deletions":25,"pushed":true}]}]},{"id":"sample-user/texloom","label":"texloom","url":"https://github.com/sample-user/texloom","weekly":{"2026-08-10":0,"2026-08-17":0,"2026-08-24":1,"2026-08-31":12,"2026-09-07":9,"2026-09-14":2,"2026-09-21":5,"2026-09-28":10,"2026-10-05":4},"items":[{"key":"sample-user/texloom/pr-4","htmlId":"item-sample-user__texloom__pr-4","branch":"feat/noise-fbm","ref":"#4","prTitle":"FBM noise node","state":"merged","symbol":"M","hasPr":true,"start":"2026-08-31","end":"2026-09-10","additions":253,"deletions":13,"unpushedCount":0,"ahead":0,"behind":0,"development":null,"discussion":null,"extractText":"types: feat 2, fix 1 | paths: src/noise, tests | comments 2 | review APPROVED | ahead 0 / behind 0","searchText":"sample-user/texloom texloom feat/noise-fbm #4 merged 000000000000 fbm noise node approved src/noise tests feat fix 000000000000 feat: fbm noise node 000000000000 feat: octave controls 000000000000 fix: seed handling","commits":[{"sha":"0000000","date":"2026-08-31","subject":"feat: fbm noise node","additions":180,"deletions":2,"pushed":true},{"sha":"0000000","date":"2026-09-04","subject":"feat: octave controls","additions":64,"deletions":8,"pushed":true},{"sha":"0000000","date":"2026-09-09","subject":"fix: seed handling","additions":9,"deletions":3,"pushed":true}]},{"key":"sample-user/texloom/pr-5","htmlId":"item-sample-user__texloom__pr-5","branch":"feat/export-png","ref":"#5","prTitle":"PNG exporter","state":"closed","symbol":"X","hasPr":true,"start":"2026-09-08","end":"2026-09-12","additions":175,"deletions":5,"unpushedCount":0,"ahead":2,"behind":14,"development":null,"discussion":null,"extractText":"types: feat 2 | paths: src/export | comments 4 | review CHANGES_REQUESTED | ahead 2 / behind 14","searchText":"sample-user/texloom texloom feat/export-png #5 closed 000000000000 png exporter changes_requested src/export feat 000000000000 feat: png exporter 000000000000 feat: 16-bit output","commits":[{"sha":"0000000","date":"2026-09-08","subject":"feat: png exporter","additions":140,"deletions":0,"pushed":true},{"sha":"0000000","date":"2026-09-11","subject":"feat: 16-bit output","additions":35,"deletions":5,"pushed":true}]},{"key":"sample-user/texloom/pr-7","htmlId":"item-sample-user__texloom__pr-7","branch":"feat/tiling","ref":"#7","prTitle":"Tileable noise","state":"open","symbol":"\u003e","hasPr":true,"start":"2026-09-24","end":"2026-10-04","additions":300,"deletions":25,"unpushedCount":2,"ahead":5,"behind":2,"development":"タイリング可能なノイズ出力を追加。src/tiling 配下が中心。","discussion":"境界の補間方式が未決。","extractText":"types: feat 3, fix 1, test 1 | paths: src/tiling, tests | comments 5 | ahead 5 / behind 2","searchText":"sample-user/texloom texloom feat/tiling #7 open 000000000000 tileable noise #12 タイリング可能なノイズ出力を追加。src/tiling 配下が中心。 境界の補間方式が未決。 src/tiling tests feat fix test 000000000000 feat: tileable noise output 000000000000 feat: seam blending 000000000000 fix: boundary interpolation 000000000000 feat: preview tiling grid 000000000000 test: tiling seams","commits":[{"sha":"0000000","date":"2026-09-24","subject":"feat: tileable noise output","additions":120,"deletions":8,"pushed":true},{"sha":"0000000","date":"2026-09-27","subject":"feat: seam blending","additions":66,"deletions":4,"pushed":true},{"sha":"0000000","date":"2026-09-30","subject":"fix: boundary interpolation","additions":18,"deletions":11,"pushed":true},{"sha":"0000000","date":"2026-10-03","subject":"feat: preview tiling grid","additions":44,"deletions":2,"pushed":false},{"sha":"0000000","date":"2026-10-04","subject":"test: tiling seams","additions":52,"deletions":0,"pushed":false}]},{"key":"sample-user/texloom/local-exp-scratch","htmlId":"item-sample-user__texloom__local-exp-scratch","branch":"exp/scratch","ref":"-","prTitle":null,"state":"local","symbol":"L","hasPr":false,"start":"2026-09-28","end":"2026-10-02","additions":30,"deletions":20,"unpushedCount":2,"ahead":2,"behind":0,"development":null,"discussion":null,"extractText":"types: other 2 | paths: src/scratch | ahead 2 / behind 0","searchText":"sample-user/texloom texloom exp/scratch - local 000000000000 src/scratch other 000000000000 wip: scratch buffer 000000000000 wip: scratch cleanup","commits":[{"sha":"0000000","date":"2026-09-28","subject":"wip: scratch buffer","additions":25,"deletions":0,"pushed":false},{"sha":"0000000","date":"2026-10-02","subject":"wip: scratch cleanup","additions":5,"deletions":20,"pushed":false}]}]}]}</script>
+<script type="module">
+const dataEl = document.getElementById("devtrend-data");
+if (dataEl) {
+  const DATA = JSON.parse(dataEl.textContent);
+
+  const WIDTH = 960, LABEL_WIDTH = 250, RIGHT_PAD = 16;
+  const LANE_HEIGHT = 28, HEADER_HEIGHT = 24, BAR_HEIGHT = 12, DOT_RADIUS = 4;
+  const WEEKLY_HEIGHT = 180, WEEKLY_LEFT = 48, WEEKLY_BOTTOM = 28, MAX_BAR_WIDTH = 24, STACK_GAP = 2;
+  const MAX_SERIES = 8;
+  const MS_PER_DAY = 86400000;
+
+  const parseDay = (iso) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return Math.floor(Date.UTC(y, m - 1, d) / MS_PER_DAY);
+  };
+  const formatDay = (dayNum) => new Date(dayNum * MS_PER_DAY).toISOString().slice(0, 10);
+  const shortDate = (dayNum) => formatDay(dayNum).slice(5);
+  const weekStart = (dayNum) => dayNum - (((dayNum + 3) % 7 + 7) % 7);
+  const weekLabel = (mondayNum) => {
+    const thuYear = new Date((mondayNum + 3) * MS_PER_DAY).getUTCFullYear();
+    const jan4 = parseDay(`${thuYear}-01-04`);
+    const week1Mon = weekStart(jan4);
+    const weekNo = Math.floor((mondayNum - week1Mon) / 7) + 1;
+    return `W${String(weekNo).padStart(2, "0")}`;
+  };
+  const weeksIn = (startNum, endNum) => {
+    const out = [];
+    for (let m = weekStart(startNum); m <= endNum; m += 7) out.push(m);
+    return out;
+  };
+  const fmt = (v) => {
+    const s = v.toFixed(1);
+    return s.endsWith(".0") ? s.slice(0, -2) : s;
+  };
+  const esc = (s) => String(s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+  const fitText = (text, widthPx, fontPx = 12) => {
+    let budget = widthPx;
+    let out = "";
+    for (const ch of text) {
+      const w = ch.codePointAt(0) > 0x2e7f ? fontPx : fontPx * 0.58;
+      if (budget - w < fontPx) return out ? `${out}…` : "";
+      budget -= w;
+      out += ch;
+    }
+    return out;
+  };
+  const barPath = (x0, x1, y, h, rounded) => {
+    if (!rounded || x1 - x0 < 8) {
+      return `M${fmt(x0)},${fmt(y)}H${fmt(x1)}V${fmt(y + h)}H${fmt(x0)}Z`;
+    }
+    const r = 4;
+    return `M${fmt(x0)},${fmt(y)}H${fmt(x1 - r)}Q${fmt(x1)},${fmt(y)} ${fmt(x1)},${fmt(y + r)}` +
+      `V${fmt(y + h - r)}Q${fmt(x1)},${fmt(y + h)} ${fmt(x1 - r)},${fmt(y + h)}H${fmt(x0)}Z`;
+  };
+  const niceCeiling = (v) => {
+    if (v <= 0) return 1;
+    const mag = 10 ** (String(v).length - 1);
+    for (const step of [1, 2, 5, 10]) {
+      if (v <= step * mag) return step * mag;
+    }
+    return v;
+  };
+
+  // アイテムと日付別コミットの索引を構築する。
+  const minDay = parseDay(DATA.range.start);
+  const maxDay = parseDay(DATA.range.end);
+  const totalDays = maxDay - minDay + 1;
+  const itemByKey = new Map();
+  let totalItemCount = 0;
+
+  for (const repo of DATA.repos) {
+    for (const item of repo.items) {
+      item.repo = repo;
+      item.startDay = parseDay(item.start);
+      item.endDay = parseDay(item.end);
+      item.commitsByDate = new Map();
+      for (const c of item.commits) {
+        c.day = parseDay(c.date);
+        const list = item.commitsByDate.get(c.date);
+        if (list) list.push(c);
+        else item.commitsByDate.set(c.date, [c]);
+      }
+      itemByKey.set(item.key, item);
+      totalItemCount += 1;
+    }
+  }
+
+  // ネイティブ SVG <title> を除去し、カスタムツールチップとの二重表示を防ぐ。
+  const stripNativeTitles = (root) => {
+    for (const t of root.querySelectorAll("svg title")) t.remove();
+  };
+  stripNativeTitles(document);
+
+  // <summary> 内の外部リンクをクリックした際に <details> が開閉しないようにする。
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("summary a");
+    if (link) e.stopPropagation();
+  });
+
+  // スイムレーンのアンカー遷移時、折りたたまれていた詳細グループとコミット一覧を自動で開く。
+  const revealTargetItem = (hash, openCommits = false) => {
+    if (!hash || !hash.startsWith("#")) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    const group = target.closest("details.repo-details-group");
+    if (group && !group.open) group.open = true;
+    if (openCommits) {
+      const commitsDetails = target.querySelector("details.item-commits");
+      if (commitsDetails) commitsDetails.open = true;
+    }
+  };
+  document.addEventListener("click", (e) => {
+    const commitNode = e.target.closest(".commit-node");
+    const lane = e.target.closest("a.lane, table.items a[href^='#']");
+    if (lane) {
+      const href = lane.getAttribute("href");
+      revealTargetItem(href, Boolean(commitNode));
+    }
+  });
+  window.addEventListener("hashchange", () => revealTargetItem(location.hash, false));
+  if (location.hash) revealTargetItem(location.hash, false);
+
+  // 一括 Expand / Collapse ボタン。
+  for (const btn of document.querySelectorAll("[data-collapse-target]")) {
+    btn.addEventListener("click", () => {
+      const scope = btn.dataset.collapseTarget === "lanes" ? "#dt-lanes-list" : "#dt-details-list";
+      const open = btn.dataset.collapseAction === "expand";
+      for (const d of document.querySelectorAll(`${scope} details.repo-card`)) {
+        if (!d.hidden) d.open = open;
+      }
+    });
+  }
+
+  // --- 状態管理と再描画 ---------------------------------------------------------
+  const state = {
+    query: "",
+    stateFilter: "all",
+    selStart: minDay,
+    selEnd: maxDay,
+  };
+
+  const searchInput = document.getElementById("dt-search");
+  const statesBox = document.getElementById("dt-states");
+  const presetsBox = document.getElementById("dt-presets");
+  const sinceInput = document.getElementById("dt-since");
+  const untilInput = document.getElementById("dt-until");
+  const prevBtn = document.getElementById("dt-prev");
+  const nextBtn = document.getElementById("dt-next");
+  const resetBtn = document.getElementById("dt-reset");
+  const countEl = document.getElementById("dt-count");
+  const rangeLabelEl = document.getElementById("dt-range-label");
+  const brushEl = document.getElementById("dt-brush");
+  const brushWin = document.getElementById("dt-brush-win");
+  const shadeL = document.getElementById("dt-shade-l");
+  const shadeR = document.getElementById("dt-shade-r");
+  const handleW = document.getElementById("dt-handle-w");
+  const handleE = document.getElementById("dt-handle-e");
+  const weeklyFig = document.getElementById("dt-weekly-svg-wrap");
+  const weeklyTbl = document.getElementById("dt-weekly-tbody");
+  const weeklyHead = document.getElementById("dt-weekly-thead");
+
+  const itemRowMap = new Map();
+  for (const tr of document.querySelectorAll("table.items tbody tr[data-item-key]")) {
+    itemRowMap.set(tr.dataset.itemKey, tr);
+  }
+  const itemSecMap = new Map();
+  for (const sec of document.querySelectorAll("section.item[data-item-key]")) {
+    itemSecMap.set(sec.dataset.itemKey, sec);
+  }
+  const laneCardMap = new Map();
+  for (const card of document.querySelectorAll("#dt-lanes-list details.repo-card[data-repo]")) {
+    laneCardMap.set(card.dataset.repo, card);
+  }
+  const detailCardMap = new Map();
+  for (const card of document.querySelectorAll("#dt-details-list details.repo-card[data-repo]")) {
+    detailCardMap.set(card.dataset.repo, card);
+  }
+
+  const matchesItem = (item, tokens) => {
+    if (item.endDay < state.selStart || item.startDay > state.selEnd) return false;
+    if (state.stateFilter !== "all" && item.state !== state.stateFilter) return false;
+    for (const tok of tokens) {
+      if (!item.searchText.includes(tok)) return false;
+    }
+    return true;
+  };
+
+  const renderSwimlaneSvg = (repo, items, weeks) => {
+    const days = state.selEnd - state.selStart + 1;
+    const plotW = WIDTH - LABEL_WIDTH - RIGHT_PAD;
+    const dayW = plotW / days;
+    const xOf = (d) => LABEL_WIDTH + (d - state.selStart) * dayW;
+    const centerOf = (d) => xOf(d) + dayW / 2;
+    const height = HEADER_HEIGHT + LANE_HEIGHT * items.length + 8;
+
+    const out = [
+      `<svg class="lanes" viewBox="0 0 ${WIDTH} ${height}" role="img" aria-label="${esc(repo.label)} のスイムレーン">`
+    ];
+    for (const monday of weeks) {
+      if (monday < state.selStart) continue;
+      const x = xOf(monday);
+      out.push(`<line class="grid" x1="${fmt(x)}" y1="${HEADER_HEIGHT}" x2="${fmt(x)}" y2="${height}"/>`);
+      if (x + 40 <= WIDTH - RIGHT_PAD) {
+        out.push(`<text class="axis" x="${fmt(x + 3)}" y="${HEADER_HEIGHT - 8}">${shortDate(monday)}</text>`);
+      }
+    }
+    items.forEach((item, idx) => {
+      const top = HEADER_HEIGHT + LANE_HEIGHT * idx;
+      const mid = top + LANE_HEIGHT / 2;
+      const pStart = Math.max(item.startDay, state.selStart);
+      const pEnd = Math.min(item.endDay, state.selEnd);
+      const x0 = xOf(pStart);
+      const x1 = xOf(pEnd) + dayW;
+      const endsInside = item.endDay <= state.selEnd;
+      const y = mid - BAR_HEIGHT / 2;
+
+      out.push(`<a href="#${esc(item.htmlId)}" class="lane ${esc(item.state)}" data-item-key="${esc(item.key)}">`);
+      out.push(`<rect class="lane-bg" x="0" y="${top}" width="${WIDTH}" height="${LANE_HEIGHT}"/>`);
+      out.push(`<text class="branch" x="8" y="${fmt(mid + 4)}">${esc(fitText(item.branch, 180))}</text>`);
+      out.push(`<text class="ref" x="${LABEL_WIDTH - 8}" y="${fmt(mid + 4)}" text-anchor="end">${esc(item.ref)}</text>`);
+      out.push(`<path class="bar" d="${barPath(x0, x1, y, BAR_HEIGHT, endsInside && item.hasPr)}"/>`);
+      if ((item.state === "branch" || item.state === "local") && endsInside) {
+        out.push(`<line class="idle" x1="${fmt(x1)}" y1="${fmt(mid)}" x2="${fmt(LABEL_WIDTH + plotW)}" y2="${fmt(mid)}"/>`);
+      }
+      for (const [dateStr, dayCommits] of item.commitsByDate.entries()) {
+        const cDay = dayCommits[0].day;
+        if (cDay < pStart || cDay > pEnd) continue;
+        const hasUnpushed = dayCommits.some((c) => !c.pushed);
+        const cls = hasUnpushed ? "commit unpushed" : "commit";
+        const r = dayCommits.length > 1 ? DOT_RADIUS + 1.2 : DOT_RADIUS;
+        const cx = fmt(centerOf(cDay));
+        const cy = fmt(mid);
+        out.push(
+          `<g class="commit-node" data-item-key="${esc(item.key)}" data-date="${esc(dateStr)}">` +
+          `<circle class="commit-hit" cx="${cx}" cy="${cy}" r="8"/>` +
+          `<circle class="${cls}" cx="${cx}" cy="${cy}" r="${fmt(r)}"/></g>`
+        );
+      }
+      const markerX = Math.min(x1 + 6, WIDTH - RIGHT_PAD - 8);
+      out.push(`<text class="marker" x="${fmt(markerX)}" y="${fmt(mid + 4)}">${esc(item.symbol)}</text>`);
+      if (item.development) {
+        const rightX = markerX + 14;
+        const rightRoom = WIDTH - RIGHT_PAD - rightX;
+        const leftRoom = x0 - LABEL_WIDTH - 8;
+        if (rightRoom >= 60) {
+          out.push(`<text class="headline" x="${fmt(rightX)}" y="${fmt(mid + 4)}">${esc(fitText(item.development, rightRoom))}</text>`);
+        } else if (leftRoom >= 60) {
+          out.push(`<text class="headline" x="${fmt(x0 - 6)}" y="${fmt(mid + 4)}" text-anchor="end">${esc(fitText(item.development, leftRoom))}</text>`);
+        }
+      }
+      out.push("</a>");
+    });
+    out.push("</svg>");
+    return out.join("");
+  };
+
+  const renderWeekly = (weeks) => {
+    const series = DATA.repos.slice(0, MAX_SERIES);
+    const other = DATA.repos.slice(MAX_SERIES);
+    const weekIsos = weeks.map(formatDay);
+    const labels = weeks.map(weekLabel);
+    const totals = weekIsos.map((iso) => DATA.repos.reduce((acc, r) => acc + (r.weekly[iso] || 0), 0));
+    const top = niceCeiling(Math.max(0, ...totals));
+    const plotW = WIDTH - WEEKLY_LEFT - RIGHT_PAD;
+    const plotH = WEEKLY_HEIGHT - WEEKLY_BOTTOM - 8;
+    const colW = plotW / Math.max(1, weeks.length);
+    const barW = Math.min(MAX_BAR_WIDTH, colW * 0.6);
+    const baseline = 8 + plotH;
+    const yOf = (v) => baseline - (v / top) * plotH;
+
+    const out = [`<svg class="weekly" viewBox="0 0 ${WIDTH} ${WEEKLY_HEIGHT}" role="img" aria-label="週次コミット数">`];
+    for (const tick of [0, top / 2, top]) {
+      const y = yOf(tick);
+      out.push(`<line class="grid" x1="${WEEKLY_LEFT}" y1="${fmt(y)}" x2="${WIDTH - RIGHT_PAD}" y2="${fmt(y)}"/>`);
+      out.push(`<text class="axis" x="${WEEKLY_LEFT - 6}" y="${fmt(y + 4)}" text-anchor="end">${fmt(tick)}</text>`);
+    }
+    weeks.forEach((monday, wi) => {
+      const iso = weekIsos[wi];
+      const label = labels[wi];
+      const weekEndIso = formatDay(monday + 6);
+      const cx = WEEKLY_LEFT + colW * wi + colW / 2;
+      out.push(`<text class="axis" x="${fmt(cx)}" y="${WEEKLY_HEIGHT - 10}" text-anchor="middle">${esc(label)}</text>`);
+      let stackBottom = baseline;
+      const segs = series.map((r, i) => [`s${i + 1}`, r.label, r.weekly[iso] || 0]);
+      if (other.length) {
+        segs.push(["other", "Other", other.reduce((acc, r) => acc + (r.weekly[iso] || 0), 0)]);
+      }
+      for (const [cls, name, val] of segs) {
+        if (val <= 0) continue;
+        const segH = (val / top) * plotH;
+        const yTop = stackBottom - segH;
+        const drawH = Math.max(0, segH - (stackBottom !== baseline ? STACK_GAP : 0));
+        out.push(
+          `<rect class="seg ${cls}" x="${fmt(cx - barW / 2)}" y="${fmt(yTop)}" width="${fmt(barW)}" height="${fmt(drawH)}" ` +
+          `data-week="${esc(label)}" data-week-range="${esc(iso)} .. ${esc(weekEndIso)}" ` +
+          `data-series="${esc(name)}" data-count="${val}" data-total="${totals[wi]}"/>`
+        );
+        stackBottom = yTop;
+      }
+      if (totals[wi]) {
+        out.push(`<text class="value" x="${fmt(cx)}" y="${fmt(yOf(totals[wi]) - 4)}" text-anchor="middle">${totals[wi]}</text>`);
+      }
+    });
+    out.push("</svg>");
+    if (weeklyFig) weeklyFig.innerHTML = out.join("");
+
+    if (weeklyHead && weeklyTbl) {
+      weeklyHead.innerHTML = `<tr><th>repo</th>${labels.map((l) => `<th>${esc(l)}</th>`).join("")}<th>total</th></tr>`;
+      weeklyTbl.innerHTML = DATA.repos.map((r) => {
+        let sum = 0;
+        const cells = weekIsos.map((iso) => {
+          const c = r.weekly[iso] || 0;
+          sum += c;
+          return `<td class="num">${c}</td>`;
+        }).join("");
+        const nameHtml = r.url
+          ? `<a class="ext-link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.label)}</a>`
+          : esc(r.label);
+        return `<tr><th scope="row">${nameHtml}</th>${cells}<td class="num">${sum}</td></tr>`;
+      }).join("");
+    }
+  };
+
+  const syncBrushUi = () => {
+    const leftPct = ((state.selStart - minDay) / totalDays) * 100;
+    const rightPct = ((maxDay - state.selEnd) / totalDays) * 100;
+    const widthPct = ((state.selEnd - state.selStart + 1) / totalDays) * 100;
+    if (shadeL) shadeL.style.width = `${leftPct}%`;
+    if (shadeR) shadeR.style.width = `${rightPct}%`;
+    if (brushWin) {
+      brushWin.style.left = `${leftPct}%`;
+      brushWin.style.width = `${widthPct}%`;
+    }
+    const startIso = formatDay(state.selStart);
+    const endIso = formatDay(state.selEnd);
+    if (sinceInput && sinceInput.value !== startIso) sinceInput.value = startIso;
+    if (untilInput && untilInput.value !== endIso) untilInput.value = endIso;
+    if (rangeLabelEl) rangeLabelEl.textContent = `${startIso} .. ${endIso}`;
+    if (prevBtn) prevBtn.disabled = state.selStart <= minDay;
+    if (nextBtn) nextBtn.disabled = state.selEnd >= maxDay;
+
+    const span = state.selEnd - state.selStart + 1;
+    const isFull = state.selStart === minDay && state.selEnd === maxDay;
+    if (presetsBox) {
+      for (const btn of presetsBox.querySelectorAll("button[data-days]")) {
+        const active = btn.dataset.days === "all"
+          ? isFull
+          : (!isFull && span === Number(btn.dataset.days));
+        btn.classList.toggle("is-active", active);
+      }
+    }
+  };
+
+  const applyAll = () => {
+    syncBrushUi();
+    const tokens = state.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const weeks = weeksIn(state.selStart, state.selEnd);
+    let visibleCount = 0;
+    let visibleRepos = 0;
+
+    for (const repo of DATA.repos) {
+      const matched = repo.items.filter((it) => matchesItem(it, tokens));
+      visibleCount += matched.length;
+      if (matched.length > 0) visibleRepos += 1;
+
+      for (const it of repo.items) {
+        const show = matched.includes(it);
+        const tr = itemRowMap.get(it.key);
+        if (tr) tr.hidden = !show;
+        const sec = itemSecMap.get(it.key);
+        if (sec) sec.hidden = !show;
+      }
+
+      const laneCard = laneCardMap.get(repo.id);
+      if (laneCard) {
+        laneCard.hidden = matched.length === 0;
+        if (matched.length > 0) {
+          const body = laneCard.querySelector(".repo-body");
+          if (body) body.innerHTML = renderSwimlaneSvg(repo, matched, weeks);
+          const badge = laneCard.querySelector("[data-role='count']");
+          if (badge) badge.textContent = `${matched.length} ${matched.length === 1 ? "item" : "items"}`;
+        }
+      }
+
+      const detailCard = detailCardMap.get(repo.id);
+      if (detailCard) {
+        detailCard.hidden = matched.length === 0;
+        const badge = detailCard.querySelector("[data-role='count']");
+        if (badge) badge.textContent = `${matched.length} ${matched.length === 1 ? "item" : "items"}`;
+      }
+    }
+
+    const lanesEmpty = document.getElementById("dt-lanes-empty");
+    if (lanesEmpty) lanesEmpty.hidden = visibleCount > 0;
+    const itemsEmpty = document.getElementById("dt-items-empty");
+    if (itemsEmpty) itemsEmpty.hidden = visibleCount > 0;
+    const detailsEmpty = document.getElementById("dt-details-empty");
+    if (detailsEmpty) detailsEmpty.hidden = visibleCount > 0;
+
+    renderWeekly(weeks);
+
+    if (countEl) {
+      countEl.textContent = `${visibleCount} / ${totalItemCount} items (${visibleRepos} repos)`;
+    }
+    const isDefault = state.query === "" && state.stateFilter === "all" &&
+      state.selStart === minDay && state.selEnd === maxDay;
+    if (resetBtn) resetBtn.hidden = isDefault;
+  };
+
+  const setRange = (s, e) => {
+    let start = Math.max(minDay, Math.min(maxDay, Math.round(s)));
+    let end = Math.max(minDay, Math.min(maxDay, Math.round(e)));
+    if (end < start) [start, end] = [end, start];
+    if (start === state.selStart && end === state.selEnd) return;
+    state.selStart = start;
+    state.selEnd = end;
+    applyAll();
+  };
+
+  // --- 検索と状態フィルタのイベント ---------------------------------------------
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      state.query = searchInput.value;
+      applyAll();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || "")) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === "Escape" && document.activeElement === searchInput) {
+        if (searchInput.value) {
+          searchInput.value = "";
+          state.query = "";
+          applyAll();
+        } else {
+          searchInput.blur();
+        }
+      }
+    });
+  }
+
+  if (statesBox) {
+    statesBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-state]");
+      if (!btn) return;
+      const next = btn.dataset.state;
+      state.stateFilter = (state.stateFilter === next && next !== "all") ? "all" : next;
+      for (const b of statesBox.querySelectorAll("button[data-state]")) {
+        const active = b.dataset.state === state.stateFilter;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      }
+      applyAll();
+    });
+  }
+
+  // --- 期間プリセット・日付入力・前後シフト・ブラシ操作 --------------------------
+  if (presetsBox) {
+    presetsBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-days]");
+      if (!btn) return;
+      if (btn.dataset.days === "all") {
+        setRange(minDay, maxDay);
+        return;
+      }
+      const span = Math.min(totalDays, Number(btn.dataset.days));
+      let end = state.selEnd;
+      let start = end - span + 1;
+      if (start < minDay) {
+        start = minDay;
+        end = Math.min(maxDay, start + span - 1);
+      }
+      setRange(start, end);
+    });
+  }
+
+  if (sinceInput) {
+    sinceInput.addEventListener("change", () => {
+      if (!sinceInput.value) return;
+      const d = parseDay(sinceInput.value);
+      if (!Number.isNaN(d)) setRange(d, Math.max(d, state.selEnd));
+    });
+  }
+  if (untilInput) {
+    untilInput.addEventListener("change", () => {
+      if (!untilInput.value) return;
+      const d = parseDay(untilInput.value);
+      if (!Number.isNaN(d)) setRange(Math.min(state.selStart, d), d);
+    });
+  }
+
+  const shiftRange = (dir, fullJump) => {
+    const span = state.selEnd - state.selStart + 1;
+    const step = fullJump ? span : Math.min(7, span);
+    let delta = dir * step;
+    if (state.selStart + delta < minDay) delta = minDay - state.selStart;
+    if (state.selEnd + delta > maxDay) delta = maxDay - state.selEnd;
+    setRange(state.selStart + delta, state.selEnd + delta);
+  };
+  if (prevBtn) prevBtn.addEventListener("click", (e) => shiftRange(-1, e.shiftKey));
+  if (nextBtn) nextBtn.addEventListener("click", (e) => shiftRange(1, e.shiftKey));
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      state.query = "";
+      state.stateFilter = "all";
+      state.selStart = minDay;
+      state.selEnd = maxDay;
+      if (searchInput) searchInput.value = "";
+      if (statesBox) {
+        for (const b of statesBox.querySelectorAll("button[data-state]")) {
+          const active = b.dataset.state === "all";
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-pressed", String(active));
+        }
+      }
+      applyAll();
+    });
+  }
+
+  if (brushEl && brushWin) {
+    const xToDay = (clientX) => {
+      const rect = brushEl.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      return minDay + Math.min(totalDays - 1, Math.floor(ratio * totalDays));
+    };
+
+    let drag = null;
+    brushEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      brushEl.setPointerCapture(e.pointerId);
+      const rect = brushEl.getBoundingClientRect();
+      const pxPerDay = Math.max(1, rect.width) / totalDays;
+      if (e.target.closest("#dt-handle-w")) {
+        drag = { mode: "w", anchorEnd: state.selEnd };
+      } else if (e.target.closest("#dt-handle-e")) {
+        drag = { mode: "e", anchorStart: state.selStart };
+      } else if (e.target.closest("#dt-brush-win")) {
+        drag = { mode: "pan", startX: e.clientX, origStart: state.selStart, origEnd: state.selEnd, pxPerDay };
+      } else {
+        const d = xToDay(e.clientX);
+        drag = { mode: "new", anchor: d };
+        setRange(d, d);
+      }
+    });
+    brushEl.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (drag.mode === "w") {
+        setRange(Math.min(xToDay(e.clientX), drag.anchorEnd), drag.anchorEnd);
+      } else if (drag.mode === "e") {
+        setRange(drag.anchorStart, Math.max(xToDay(e.clientX), drag.anchorStart));
+      } else if (drag.mode === "pan") {
+        const span = drag.origEnd - drag.origStart;
+        let delta = Math.round((e.clientX - drag.startX) / drag.pxPerDay);
+        if (drag.origStart + delta < minDay) delta = minDay - drag.origStart;
+        if (drag.origEnd + delta > maxDay) delta = maxDay - drag.origEnd;
+        setRange(drag.origStart + delta, drag.origEnd + delta);
+      } else if (drag.mode === "new") {
+        setRange(drag.anchor, xToDay(e.clientX));
+      }
+    });
+    const endDrag = () => { drag = null; };
+    brushEl.addEventListener("pointerup", endDrag);
+    brushEl.addEventListener("pointercancel", endDrag);
+    brushEl.addEventListener("dblclick", () => setRange(minDay, maxDay));
+
+    const bindHandleKeys = (el, isStart) => {
+      if (!el) return;
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const step = (e.shiftKey ? 7 : 1) * (e.key === "ArrowLeft" ? -1 : 1);
+        if (isStart) setRange(Math.min(state.selEnd, state.selStart + step), state.selEnd);
+        else setRange(state.selStart, Math.max(state.selStart, state.selEnd + step));
+      });
+    };
+    bindHandleKeys(handleW, true);
+    bindHandleKeys(handleE, false);
+  }
+  syncBrushUi();
+
+  // --- カスタムツールチップ (Commit / Lane / Weekly) -----------------------------
+  const tip = document.getElementById("dt-tooltip");
+  if (tip) {
+    const el = (tag, cls, text) => {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    };
+
+    const appendCommitList = (parent, commits, maxItems) => {
+      if (!commits.length) return;
+      const ul = el("ul", "tip-commits");
+      for (const c of commits.slice(0, maxItems)) {
+        const li = el("li", "tip-commit");
+        li.appendChild(el("code", "tip-sha", c.sha));
+        li.appendChild(el("span", "tip-subj", c.subject || "(no subject)"));
+        const stat = `+${c.additions} -${c.deletions}${c.pushed ? "" : " (unpushed)"}`;
+        li.appendChild(el("span", "tip-stat", stat));
+        ul.appendChild(li);
+      }
+      if (commits.length > maxItems) {
+        ul.appendChild(el("li", "tip-hint", `+ 他 ${commits.length - maxItems} commits (クリックで詳細を表示)`));
+      }
+      parent.appendChild(ul);
+    };
+
+    const buildCommitTip = (item, dateStr) => {
+      const commits = item.commitsByDate.get(dateStr) || [];
+      const frag = document.createDocumentFragment();
+      const head = el("div", "tip-head");
+      head.appendChild(el("span", "", `${item.repo.label} · ${item.branch}`));
+      if (item.ref !== "-") head.appendChild(el("span", "muted", item.ref));
+      frag.appendChild(head);
+
+      const add = commits.reduce((a, c) => a + c.additions, 0);
+      const del = commits.reduce((a, c) => a + c.deletions, 0);
+      const unit = commits.length === 1 ? "commit" : "commits";
+      frag.appendChild(el("div", "tip-sub", `${dateStr} · ${commits.length} ${unit} · +${add} -${del}`));
+      appendCommitList(frag, commits, 8);
+      return frag;
+    };
+
+    const buildLaneTip = (item) => {
+      const frag = document.createDocumentFragment();
+      const head = el("div", "tip-head");
+      head.appendChild(el("span", `state ${item.state}`, `${item.symbol} ${item.state}`));
+      head.appendChild(el("span", "", item.branch));
+      if (item.ref !== "-") head.appendChild(el("span", "muted", item.ref));
+      frag.appendChild(head);
+
+      if (item.prTitle) frag.appendChild(el("div", "tip-title", item.prTitle));
+
+      const unit = item.commits.length === 1 ? "commit" : "commits";
+      let meta = `${item.start} .. ${item.end} · ${item.commits.length} ${unit} · +${item.additions} -${item.deletions}`;
+      if (item.unpushedCount) meta += ` (${item.unpushedCount} unpushed)`;
+      if (item.ahead !== null && item.behind !== null) meta += ` · ahead ${item.ahead} / behind ${item.behind}`;
+      frag.appendChild(el("div", "tip-sub", meta));
+
+      if (item.development) frag.appendChild(el("div", "tip-summary", item.development));
+      else if (item.extractText) frag.appendChild(el("div", "tip-summary", item.extractText));
+
+      // 選択期間内の最新コミットを最大 3 件プレビューする。
+      const inRange = item.commits.filter((c) => c.day >= state.selStart && c.day <= state.selEnd);
+      const preview = (inRange.length ? inRange : item.commits).slice(-3).reverse();
+      appendCommitList(frag, preview, 3);
+      return frag;
+    };
+
+    const buildSegTip = (seg) => {
+      const frag = document.createDocumentFragment();
+      frag.appendChild(el("div", "tip-head", `${seg.dataset.week} (${seg.dataset.weekRange})`));
+      frag.appendChild(
+        el("div", "tip-sub", `${seg.dataset.series}: ${seg.dataset.count} commits (週合計 ${seg.dataset.total})`)
+      );
+      return frag;
+    };
+
+    let activeTarget = null;
+    const positionTip = (clientX, clientY) => {
+      const pad = 14;
+      const vw = document.documentElement.clientWidth;
+      const vh = document.documentElement.clientHeight;
+      const rect = tip.getBoundingClientRect();
+      let x = clientX + pad;
+      let y = clientY + pad;
+      if (x + rect.width + 8 > vw) x = Math.max(8, clientX - rect.width - pad);
+      if (y + rect.height + 8 > vh) y = Math.max(8, clientY - rect.height - pad);
+      tip.style.left = `${x}px`;
+      tip.style.top = `${y}px`;
+    };
+
+    const showForTarget = (target, clientX, clientY) => {
+      if (target !== activeTarget) {
+        activeTarget = target;
+        tip.textContent = "";
+        if (target.classList.contains("commit-node")) {
+          const item = itemByKey.get(target.dataset.itemKey);
+          if (!item) return;
+          tip.appendChild(buildCommitTip(item, target.dataset.date));
+        } else if (target.classList.contains("lane")) {
+          const item = itemByKey.get(target.dataset.itemKey);
+          if (!item) return;
+          tip.appendChild(buildLaneTip(item));
+        } else if (target.classList.contains("seg")) {
+          tip.appendChild(buildSegTip(target));
+        }
+        tip.hidden = false;
+      }
+      positionTip(clientX, clientY);
+    };
+
+    const hideTip = () => {
+      activeTarget = null;
+      tip.hidden = true;
+    };
+
+    document.addEventListener("pointermove", (e) => {
+      const target = e.target.closest?.(".commit-node, .lane, .seg");
+      if (!target) {
+        if (activeTarget) hideTip();
+        return;
+      }
+      showForTarget(target, e.clientX, e.clientY);
+    });
+    document.addEventListener("scroll", () => { if (activeTarget) hideTip(); }, { passive: true });
+    document.addEventListener("focusin", (e) => {
+      const lane = e.target.closest?.(".lane");
+      if (lane) {
+        const r = lane.getBoundingClientRect();
+        showForTarget(lane, r.left + 120, r.bottom);
+      }
+    });
+    document.addEventListener("focusout", hideTip);
+  }
+}
+</script>
 </body>
 </html>
