@@ -71,7 +71,11 @@ i.sw.s5{background:var(--s5)} i.sw.s6{background:var(--s6)} i.sw.s7{background:v
   width: 100%; box-sizing: border-box; padding: 5px 10px; font: inherit; font-size: 13px;
   color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 4px;
 }
-.search-box input:focus, .range-inputs input:focus { outline: 2px solid var(--merged); outline-offset: -1px; }
+.user-select {
+  padding: 5px 8px; font: inherit; font-size: 12.5px; color: var(--ink);
+  background: var(--page); border: 1px solid var(--border); border-radius: 4px; max-width: 200px;
+}
+.search-box input:focus, .user-select:focus, .range-inputs input:focus { outline: 2px solid var(--merged); outline-offset: -1px; }
 .state-filters, .range-presets { display: flex; flex-wrap: wrap; gap: 4px; }
 button.chip, button.btn-small, button.btn-step {
   font: inherit; font-size: 12px; line-height: 1.3; padding: 4px 8px; cursor: pointer;
@@ -251,6 +255,7 @@ if (dataEl) {
   const esc = (s) => String(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+  const formatPerson = (name) => (name.includes(" ") || name.startsWith("@") ? name : `@${name}`);
   const fitText = (text, widthPx, fontPx = 12) => {
     let budget = widthPx;
     let out = "";
@@ -352,12 +357,14 @@ if (dataEl) {
   // --- 状態管理と再描画 ---------------------------------------------------------
   const state = {
     query: "",
+    userFilter: "",
     stateFilter: "all",
     selStart: minDay,
     selEnd: maxDay,
   };
 
   const searchInput = document.getElementById("dt-search");
+  const userSelect = document.getElementById("dt-user");
   const statesBox = document.getElementById("dt-states");
   const presetsBox = document.getElementById("dt-presets");
   const sinceInput = document.getElementById("dt-since");
@@ -396,6 +403,7 @@ if (dataEl) {
 
   const matchesItem = (item, tokens) => {
     if (item.endDay < state.selStart || item.startDay > state.selEnd) return false;
+    if (state.userFilter && !(item.people || []).includes(state.userFilter)) return false;
     if (state.stateFilter !== "all" && item.state !== state.stateFilter) return false;
     for (const tok of tokens) {
       if (!item.searchText.includes(tok)) return false;
@@ -620,7 +628,7 @@ if (dataEl) {
     if (countEl) {
       countEl.textContent = `${visibleCount} / ${totalItemCount} items (${visibleRepos} repos)`;
     }
-    const isDefault = state.query === "" && state.stateFilter === "all" &&
+    const isDefault = state.query === "" && state.userFilter === "" && state.stateFilter === "all" &&
       state.selStart === minDay && state.selEnd === maxDay;
     if (resetBtn) resetBtn.hidden = isDefault;
   };
@@ -654,6 +662,13 @@ if (dataEl) {
           searchInput.blur();
         }
       }
+    });
+  }
+
+  if (userSelect) {
+    userSelect.addEventListener("change", () => {
+      state.userFilter = userSelect.value;
+      applyAll();
     });
   }
 
@@ -721,10 +736,12 @@ if (dataEl) {
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       state.query = "";
+      state.userFilter = "";
       state.stateFilter = "all";
       state.selStart = minDay;
       state.selEnd = maxDay;
       if (searchInput) searchInput.value = "";
+      if (userSelect) userSelect.value = "";
       if (statesBox) {
         for (const b of statesBox.querySelectorAll("button[data-state]")) {
           const active = b.dataset.state === "all";
@@ -814,7 +831,8 @@ if (dataEl) {
         const li = el("li", "tip-commit");
         li.appendChild(el("code", "tip-sha", c.sha));
         li.appendChild(el("span", "tip-subj", c.subject || "(no subject)"));
-        const stat = `+${c.additions} -${c.deletions}${c.pushed ? "" : " (unpushed)"}`;
+        const who = c.author ? `${formatPerson(c.author)} · ` : "";
+        const stat = `${who}+${c.additions} -${c.deletions}${c.pushed ? "" : " (unpushed)"}`;
         li.appendChild(el("span", "tip-stat", stat));
         ul.appendChild(li);
       }
@@ -822,6 +840,17 @@ if (dataEl) {
         ul.appendChild(el("li", "tip-hint", `+ 他 ${commits.length - maxItems} commits (クリックで詳細を表示)`));
       }
       parent.appendChild(ul);
+    };
+
+    const appendPeopleLine = (parent, item) => {
+      const parts = [];
+      if (item.authors && item.authors.length) {
+        parts.push(`by ${item.authors.map(formatPerson).join(", ")}`);
+      }
+      if (item.participants && item.participants.length) {
+        parts.push(`review/comment: ${item.participants.map(formatPerson).join(", ")}`);
+      }
+      if (parts.length) parent.appendChild(el("div", "tip-sub", parts.join(" · ")));
     };
 
     const buildCommitTip = (item, dateStr) => {
@@ -849,6 +878,7 @@ if (dataEl) {
       frag.appendChild(head);
 
       if (item.prTitle) frag.appendChild(el("div", "tip-title", item.prTitle));
+      appendPeopleLine(frag, item);
 
       const unit = item.commits.length === 1 ? "commit" : "commits";
       let meta = `${item.start} .. ${item.end} · ${item.commits.length} ${unit} · +${item.additions} -${item.deletions}`;

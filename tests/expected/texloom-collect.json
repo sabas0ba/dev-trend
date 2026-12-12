@@ -63,7 +63,14 @@
             "review_decision": "APPROVED",
             "comment_count": 1,
             "closing_issues": [],
-            "updated_at": "2026-09-10T02:00:00Z"
+            "updated_at": "2026-09-10T02:00:00Z",
+            "author": "alice",
+            "reviewers": [
+              "bob"
+            ],
+            "commenters": [
+              "bob"
+            ]
           },
           "extract": {
             "commit_types": {
@@ -185,7 +192,15 @@
             "closing_issues": [
               12
             ],
-            "updated_at": "2026-10-04T10:00:00Z"
+            "updated_at": "2026-10-04T10:00:00Z",
+            "author": "alice",
+            "reviewers": [
+              "carol",
+              "bob"
+            ],
+            "commenters": [
+              "bob"
+            ]
           },
           "extract": {
             "commit_types": {

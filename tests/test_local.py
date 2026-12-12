@@ -57,6 +57,7 @@ class CollectLocalTest(unittest.TestCase):
         tiling = by_branch["feat/tiling"]
         self.assertEqual([c.subject for c in tiling.commits], ["feat: tileable noise output", "feat: seam blending"])
         self.assertEqual([c.pushed for c in tiling.commits], [True, False])
+        self.assertTrue(all(c.author for c in tiling.commits))
         self.assertEqual((tiling.start, tiling.end), (date(2026, 9, 5), date(2026, 9, 6)))
         self.assertEqual((tiling.ahead, tiling.behind), (2, 1))
         self.assertEqual(tiling.extract.commit_types, {"feat": 2})

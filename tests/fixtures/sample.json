@@ -84,7 +84,8 @@
           "pr": {
             "number": 15, "title": "World bake profile", "created_at": "2026-09-15T08:00:00Z",
             "merged_at": null, "closed_at": null,
-            "review_decision": "REVIEW_REQUIRED", "comment_count": 5, "closing_issues": [14, 16]
+            "review_decision": "REVIEW_REQUIRED", "comment_count": 5, "closing_issues": [14, 16],
+            "author": "sample-user", "reviewers": ["bob"]
           },
           "extract": {"commit_types": {"feat": 4, "fix": 1, "refactor": 1, "docs": 1}, "top_paths": ["Editor/Bake", "Docs"]},
           "input_hash": "1111111111111111111111111111111111111111111111111111111111111115"
@@ -179,18 +180,19 @@
           "end": "2026-10-04",
           "head_sha": "0000000000000000000000000000000000000705",
           "commits": [
-            {"sha": "0000000000000000000000000000000000000701", "date": "2026-09-24", "subject": "feat: tileable noise output", "additions": 120, "deletions": 8, "pushed": true},
-            {"sha": "0000000000000000000000000000000000000702", "date": "2026-09-27", "subject": "feat: seam blending", "additions": 66, "deletions": 4, "pushed": true},
-            {"sha": "0000000000000000000000000000000000000703", "date": "2026-09-30", "subject": "fix: boundary interpolation", "additions": 18, "deletions": 11, "pushed": true},
-            {"sha": "0000000000000000000000000000000000000704", "date": "2026-10-03", "subject": "feat: preview tiling grid", "additions": 44, "deletions": 2, "pushed": false},
-            {"sha": "0000000000000000000000000000000000000705", "date": "2026-10-04", "subject": "test: tiling seams", "additions": 52, "deletions": 0, "pushed": false}
+            {"sha": "0000000000000000000000000000000000000701", "date": "2026-09-24", "subject": "feat: tileable noise output", "additions": 120, "deletions": 8, "pushed": true, "author": "alice"},
+            {"sha": "0000000000000000000000000000000000000702", "date": "2026-09-27", "subject": "feat: seam blending", "additions": 66, "deletions": 4, "pushed": true, "author": "alice"},
+            {"sha": "0000000000000000000000000000000000000703", "date": "2026-09-30", "subject": "fix: boundary interpolation", "additions": 18, "deletions": 11, "pushed": true, "author": "alice"},
+            {"sha": "0000000000000000000000000000000000000704", "date": "2026-10-03", "subject": "feat: preview tiling grid", "additions": 44, "deletions": 2, "pushed": false, "author": "Alice Dev"},
+            {"sha": "0000000000000000000000000000000000000705", "date": "2026-10-04", "subject": "test: tiling seams", "additions": 52, "deletions": 0, "pushed": false, "author": "Alice Dev"}
           ],
           "ahead": 5,
           "behind": 2,
           "pr": {
             "number": 7, "title": "Tileable noise", "created_at": "2026-09-25T07:00:00Z",
             "merged_at": null, "closed_at": null,
-            "review_decision": null, "comment_count": 5, "closing_issues": [12]
+            "review_decision": null, "comment_count": 5, "closing_issues": [12],
+            "author": "alice", "reviewers": ["carol", "bob"], "commenters": ["bob"]
           },
           "extract": {"commit_types": {"feat": 3, "fix": 1, "test": 1}, "top_paths": ["src/tiling", "tests"]},
           "input_hash": "2222222222222222222222222222222222222222222222222222222222222207"

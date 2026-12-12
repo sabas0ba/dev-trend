@@ -156,6 +156,9 @@ class CollectorTest(ExpectedFileMixin):
         self.assertEqual((pr7.start, pr7.end), (date(2026, 9, 24), date(2026, 9, 30)))
         self.assertEqual((pr7.ahead, pr7.behind), (3, 1))
         assert pr7.pr is not None and pr7.discussion is not None
+        self.assertEqual(pr7.pr.author, "alice")
+        self.assertEqual(pr7.pr.reviewers, ("carol", "bob"))
+        self.assertEqual(pr7.pr.commenters, ("bob",))
         self.assertEqual(pr7.pr.review_decision, "CHANGES_REQUESTED")
         self.assertEqual(pr7.pr.comment_count, 3)
         self.assertEqual(pr7.pr.closing_issues, (12,))

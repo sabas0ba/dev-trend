@@ -15,7 +15,7 @@ from devtrend.model import DateRange, report_from_dict
 from devtrend.render import OUTPUT_FILES, ReportView, render_all
 from devtrend.render.ascii import MAX_COLUMNS, choose_days_per_char, render_ascii
 from devtrend.render.common import display_width, truncate_to_width
-from devtrend.render.html import TOOL_REPO_URL, github_commit_url, github_repo_url, render_html
+from devtrend.render.html import TOOL_REPO_URL, github_commit_url, github_repo_url, github_user_url, render_html
 from devtrend.render.mermaid import gantt_text, markdown_text, render_mermaid
 from devtrend.summary import Summary
 from tests.support import ExpectedFileMixin, load_fixture, mutated_fixture, sample_summaries
@@ -28,9 +28,12 @@ def hostile_report():
         item = data["repos"][1]["items"][2]
         item["branch"] = "feat/" + HOSTILE
         item["pr"]["title"] = HOSTILE
+        item["pr"]["author"] = HOSTILE
+        item["pr"]["reviewers"] = [HOSTILE]
         item["pr"]["review_decision"] = "X\n<y>"
         item["extract"]["top_paths"] = ["src/<evil>", "a|b"]
         item["commits"][0]["subject"] = "subject </script>\r\n next"
+        item["commits"][0]["author"] = HOSTILE
         data["repos"][1]["id"] = "sample-user/tex<loom>"
 
     return report_from_dict(mutated_fixture(mutate))
@@ -181,8 +184,16 @@ class HtmlTest(unittest.TestCase):
         self.assertIn('href="https://github.com/sample-user/vrc_sabatools/pull/12"', html)
         self.assertIn('href="https://github.com/sample-user/texloom/pull/7"', html)
         self.assertIn('href="https://github.com/sample-user/vrc_sabatools/tree/exp/gpu-skin"', html)
+        self.assertIn('href="https://github.com/alice"', html)
+        self.assertIn('href="https://github.com/bob"', html)
+        self.assertIn("@alice", html)
+        self.assertIn("Alice Dev", html)
+        self.assertNotIn("@Alice Dev", html)
+        self.assertIn('id="dt-user"', html)
         self.assertIsNone(github_repo_url("local/my-repo"))
         self.assertIsNone(github_commit_url("sample-user/texloom", "a" * 40, pushed=False))
+        self.assertIsNone(github_user_url("Alice Dev", "sample-user/texloom"))
+        self.assertIsNone(github_user_url("alice", "local/my-repo"))
 
     def test_interactive_controls_collapse_and_commit_tooltips(self) -> None:
         html = render_html(ReportView.build(load_fixture(), sample_summaries()))
