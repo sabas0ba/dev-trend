@@ -242,7 +242,8 @@ ul { margin: 6px 0; padding-left: 20px; }
   .controls { padding: 10px; gap: 8px; margin: 10px 0 16px; }
   .search-box { flex: 1 1 100%; }
   .search-box input, .user-select { font-size: 16px; padding: 7px 10px; }
-  .user-select { flex: 1 1 100%; max-width: none; }
+  /* select の最小幅は既定で最長の option 文字列幅になり、長い関係者名でページが横にはみ出すため 0 に下げる。 */
+  .user-select { flex: 1 1 100%; width: 100%; min-width: 0; max-width: none; }
   .state-filters, .range-presets { flex: 1 1 100%; flex-wrap: wrap; }
   button.chip, button.btn-small, button.btn-step { padding: 5px 9px; font-size: 12px; white-space: nowrap; }
   .controls-status { width: 100%; justify-content: space-between; margin-left: 0; }

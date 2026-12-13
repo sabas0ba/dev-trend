@@ -216,6 +216,14 @@ class HtmlTest(unittest.TestCase):
         self.assertTrue(first_item["commits"])
         self.assertIn("vrc_sabatools", first_item["searchText"])
 
+    def test_mobile_user_select_does_not_widen_page(self) -> None:
+        # レイアウトは単体テストで評価できないため、横はみ出しを防ぐ指定が狭い画面の規則に残っていることを確認する。
+        html = render_html(ReportView.build(load_fixture(), {}))
+        mobile = html[html.index("@media (max-width: 680px)") :]
+        rule = re.search(r"^\s*\.user-select \{([^}]*)\}", mobile, re.MULTILINE)
+        self.assertIsNotNone(rule)
+        self.assertIn("min-width: 0", rule.group(1))
+
     def test_lane_links_to_detail_section(self) -> None:
         html = render_html(ReportView.build(load_fixture(), {}))
         ids = re.findall(r'<section class="item" id="([^"]+)"', html)
