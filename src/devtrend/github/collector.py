@@ -56,6 +56,7 @@ class _CommitDetail:
     additions: int
     deletions: int
     files: tuple[tuple[str, int], ...]
+    author: str | None = None
 
 
 @dataclass
@@ -123,6 +124,23 @@ def _login(data: Any) -> str:
     if isinstance(data, Mapping) and isinstance(data.get("login"), str):
         return data["login"]
     return "ghost"
+
+
+def _optional_login(data: Any) -> str | None:
+    if isinstance(data, Mapping) and isinstance(data.get("login"), str) and data["login"].strip():
+        return data["login"].strip()
+    return None
+
+
+def _commit_author(data: Mapping[str, Any], inner_author: Mapping[str, Any]) -> str | None:
+    """GitHub アカウントの login を優先し、紐づけが無いコミットは Git の author 名を使う。"""
+    login = _optional_login(data.get("author"))
+    if login is not None:
+        return login
+    name = inner_author.get("name")
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return None
 
 
 def branch_key_segment(branch: str) -> str:
@@ -199,6 +217,8 @@ def _commit_detail(ctx: _Context, sha: str) -> _CommitDetail:
         # 変更ファイルが 300 を超えるコミットは files だけが page 分割される。
         data, raw_files = _paged_object(ctx, f"{ctx.repo_path}/commits/{sha}", "files")
         stats = data.get("stats") if isinstance(data.get("stats"), Mapping) else {}
+        inner = data.get("commit") if isinstance(data.get("commit"), Mapping) else {}
+        inner_author = inner.get("author") if isinstance(inner.get("author"), Mapping) else {}
         files: list[tuple[str, int]] = []
         for entry in raw_files:
             if isinstance(entry, Mapping) and isinstance(entry.get("filename"), str):
@@ -207,6 +227,7 @@ def _commit_detail(ctx: _Context, sha: str) -> _CommitDetail:
             additions=_int(stats, "additions", 0),
             deletions=_int(stats, "deletions", 0),
             files=tuple(files),
+            author=_commit_author(data, inner_author),
         )
     return ctx.details[sha]
 
@@ -216,10 +237,11 @@ class _RawCommit:
     sha: str
     date: date
     subject: str
+    author: str | None = None
 
 
 def _raw_commits(entries: Iterable[Any]) -> list[_RawCommit]:
-    """一覧応答から日付と件名だけを読む。詳細 (stats) は期間の判定後に取得する。"""
+    """一覧応答から日付、件名、作成者を読む。詳細 (stats) は期間の判定後に取得する。"""
     commits: list[_RawCommit] = []
     for entry in entries:
         data = _mapping(entry, "commits")
@@ -230,6 +252,7 @@ def _raw_commits(entries: Iterable[Any]) -> list[_RawCommit]:
                 sha=_str(data, "sha"),
                 date=_datetime(_str(author, "date")).date(),
                 subject=_str(inner, "message", "").split("\n", 1)[0],
+                author=_commit_author(data, author),
             )
         )
     commits.sort(key=lambda c: (c.date, c.sha))
@@ -248,6 +271,7 @@ def _commits_with_details(ctx: _Context, raw: Iterable[_RawCommit]) -> list[Comm
                 additions=detail.additions,
                 deletions=detail.deletions,
                 pushed=True,
+                author=entry.author or detail.author,
             )
         )
     return commits
@@ -301,10 +325,26 @@ def _review_decision(reviews: Iterable[Mapping[str, Any]]) -> str | None:
     return None
 
 
-def _discussion(ctx: _Context, number: int, body: str) -> tuple[Discussion, int, str | None]:
+def _unique_other_logins(logins: Iterable[str | None], excluded: str | None) -> tuple[str, ...]:
+    seen: list[str] = []
+    for login in logins:
+        if login and login != excluded and login not in seen:
+            seen.append(login)
+    return tuple(seen)
+
+
+def _discussion(
+    ctx: _Context,
+    number: int,
+    body: str,
+    *,
+    pr_author: str | None = None,
+) -> tuple[Discussion, int, str | None, tuple[str, ...], tuple[str, ...]]:
     comments: list[Comment] = []
+    comment_logins: list[str | None] = []
     for entry in ctx.client.paginate(f"{ctx.repo_path}/issues/{number}/comments"):
         data = _mapping(entry, "issue comments")
+        comment_logins.append(_optional_login(data.get("user")))
         comments.append(
             Comment(
                 kind="issue",
@@ -315,6 +355,7 @@ def _discussion(ctx: _Context, number: int, body: str) -> tuple[Discussion, int,
         )
     for entry in ctx.client.paginate(f"{ctx.repo_path}/pulls/{number}/comments"):
         data = _mapping(entry, "review comments")
+        comment_logins.append(_optional_login(data.get("user")))
         comments.append(
             Comment(
                 kind="review",
@@ -324,6 +365,8 @@ def _discussion(ctx: _Context, number: int, body: str) -> tuple[Discussion, int,
             )
         )
     reviews = [_mapping(r, "reviews") for r in ctx.client.paginate(f"{ctx.repo_path}/pulls/{number}/reviews")]
+    reviewer_logins = _unique_other_logins((_optional_login(r.get("user")) for r in reviews), pr_author)
+    commenter_logins = _unique_other_logins(comment_logins, pr_author)
     for review in reviews:
         text = _str(review, "body", "")
         submitted = review.get("submitted_at")
@@ -352,7 +395,7 @@ def _discussion(ctx: _Context, number: int, body: str) -> tuple[Discussion, int,
 
     discussion = Discussion(body=body, comments=tuple(comments), issues=tuple(issues))
     comment_count = sum(1 for c in comments if c.kind != "review_summary")
-    return discussion, comment_count, _review_decision(reviews)
+    return discussion, comment_count, _review_decision(reviews), reviewer_logins, commenter_logins
 
 
 def _pr_item(ctx: _Context, data: Mapping[str, Any]) -> Item | None:
@@ -394,7 +437,8 @@ def _pr_item(ctx: _Context, data: Mapping[str, Any]) -> Item | None:
             ahead = _int(compare, "ahead_by", 0)
             behind = _int(compare, "behind_by", 0)
 
-    discussion, comment_count, decision = _discussion(ctx, number, body)
+    pr_author = _optional_login(data.get("user"))
+    discussion, comment_count, decision, reviewers, commenters = _discussion(ctx, number, body, pr_author=pr_author)
     pr = PullRequest(
         number=number,
         title=_str(data, "title", ""),
@@ -405,6 +449,9 @@ def _pr_item(ctx: _Context, data: Mapping[str, Any]) -> Item | None:
         comment_count=comment_count,
         closing_issues=tuple(i.number for i in discussion.issues),
         updated_at=updated_at,
+        author=pr_author,
+        reviewers=reviewers,
+        commenters=commenters,
     )
     return Item(
         key=f"{ctx.repo_id}/pr-{number}",

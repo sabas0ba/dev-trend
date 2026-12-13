@@ -71,6 +71,7 @@ class Commit:
     additions: int
     deletions: int
     pushed: bool = True
+    author: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,9 @@ class PullRequest:
     closing_issues: tuple[int, ...] = ()
     # 本文とコメント類の最終更新時刻。input_hash の材料にする。
     updated_at: datetime | None = None
+    author: str | None = None
+    reviewers: tuple[str, ...] = ()
+    commenters: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -281,6 +285,7 @@ def _expect_str_list(value: Any, path: str) -> tuple[str, ...]:
 def _commit_from_dict(data: Any, path: str) -> Commit:
     mapping = _expect_mapping(data, path)
     pushed = _get(mapping, "pushed", path, required=False)
+    author = _get(mapping, "author", path, required=False)
     return Commit(
         sha=_expect_sha(_get(mapping, "sha", path), f"{path}.sha"),
         date=_expect_date(_get(mapping, "date", path), f"{path}.date"),
@@ -288,6 +293,7 @@ def _commit_from_dict(data: Any, path: str) -> Commit:
         additions=_expect_int(_get(mapping, "additions", path), f"{path}.additions"),
         deletions=_expect_int(_get(mapping, "deletions", path), f"{path}.deletions"),
         pushed=True if pushed is None else _expect_bool(pushed, f"{path}.pushed"),
+        author=None if author is None else _expect_str(author, f"{path}.author"),
     )
 
 
@@ -301,6 +307,9 @@ def _pr_from_dict(data: Any, path: str) -> PullRequest:
     review = _get(mapping, "review_decision", path, required=False)
     comment_count = _get(mapping, "comment_count", path, required=False)
     closing = _get(mapping, "closing_issues", path, required=False)
+    author = _get(mapping, "author", path, required=False)
+    reviewers = _get(mapping, "reviewers", path, required=False)
+    commenters = _get(mapping, "commenters", path, required=False)
     return PullRequest(
         updated_at=optional_datetime("updated_at"),
         number=_expect_int(_get(mapping, "number", path), f"{path}.number", minimum=1),
@@ -316,6 +325,9 @@ def _pr_from_dict(data: Any, path: str) -> PullRequest:
             _expect_int(v, f"{path}.closing_issues[{i}]", minimum=1)
             for i, v in enumerate(_expect_list(closing, f"{path}.closing_issues"))
         ),
+        author=None if author is None else _expect_str(author, f"{path}.author"),
+        reviewers=() if reviewers is None else _expect_str_list(reviewers, f"{path}.reviewers"),
+        commenters=() if commenters is None else _expect_str_list(commenters, f"{path}.commenters"),
     )
 
 
@@ -544,6 +556,12 @@ def report_to_dict(report: Report) -> dict[str, Any]:
         }
         if pr.updated_at is not None:
             data["updated_at"] = _datetime_to_str(pr.updated_at)
+        if pr.author is not None:
+            data["author"] = pr.author
+        if pr.reviewers:
+            data["reviewers"] = list(pr.reviewers)
+        if pr.commenters:
+            data["commenters"] = list(pr.commenters)
         return data
 
     def discussion_dict(discussion: Discussion) -> dict[str, Any]:
@@ -579,6 +597,7 @@ def report_to_dict(report: Report) -> dict[str, Any]:
                     "additions": c.additions,
                     "deletions": c.deletions,
                     "pushed": c.pushed,
+                    **({} if c.author is None else {"author": c.author}),
                 }
                 for c in item.commits
             ],

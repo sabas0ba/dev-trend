@@ -123,7 +123,7 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
           "head_sha": "<40 桁>",
           "commits": [
             {"sha": "<40 桁>", "date": "2026-09-24", "subject": "feat: ...",
-             "additions": 120, "deletions": 8, "pushed": true}
+             "additions": 120, "deletions": 8, "pushed": true, "author": "alice"}
           ],
           "ahead": 5,
           "behind": 2,
@@ -132,7 +132,8 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
             "merged_at": null, "closed_at": null,
             "review_decision": null, "comment_count": 5,
             "closing_issues": [12],
-            "updated_at": "2026-10-04T10:00:00Z"
+            "updated_at": "2026-10-04T10:00:00Z",
+            "author": "alice", "reviewers": ["carol", "bob"], "commenters": ["bob"]
           },
           "extract": {
             "commit_types": {"feat": 4, "fix": 1},
@@ -336,15 +337,17 @@ gantt
 
 ### HTML
 
-単一ファイルで、CSS と SVG を内包し、外部資源を参照しない。構成は次のとおり。
+単一ファイルで、CSS、SVG、およびクライアント側操作用の ES module と JSON データを内包し、外部資源を読み込まない。スクリプトが動作しない環境でも全期間の図と表をそのまま閲覧できる。構成は次のとおり。
 
-1. 凡例 (状態、コミット点、未 push)
-2. リポジトリごとのスイムレーン。bar の選択で詳細へ移動し、選択中の詳細を強調する
-3. 週次コミット数の積み上げ棒と、同じ値の表
-4. 項目の一覧表
-5. 項目ごとの詳細 (取得元、head、ahead/behind、PR の情報、抽出要約、文章要約、コミット一覧)
+1. ヘッダ (生成元 `sabas0ba/dev-trend` および対象 owner へのリンク、対象期間、凡例)
+2. 絞り込みと期間変更のコントロール (キーワード検索、関係者フィルタ、状態フィルタ、期間プリセット、開始・終了日指定、日別コミット密度付きのドラッグ選択ブラシ)
+3. リポジトリごとのスイムレーン (`<details>` によるリポジトリ単位の折りたたみと一括開閉、GitHub リポジトリへのリンク、レーンおよび日別コミット点のホバー詳細、選択による詳細への移動)
+4. 週次コミット数の積み上げ棒と、同じ値の表 (選択期間に連動)
+5. 項目の一覧表 (リポジトリ、PR、関係者への GitHub リンク付き)
+6. リポジトリごとに折りたたみ可能な項目詳細 (取得元、head、作成者・レビュアー・コメント参加者、ahead/behind、PR・Issue・push 済みコミットへの GitHub リンク、抽出要約、文章要約、コミット一覧)
+7. フッタ (生成元 `sabas0ba/dev-trend` へのリンク)
 
-要約の見出しは bar の右に置き、右に余白が無い項目では bar の左に置く。表示の基準として想定していたモック `dev-trend-report-mock.html` は未入手のため、本構成は実装時に実際の描画を明暗双方で確認して定めた。
+要約の見出しは bar の右に置き、右に余白が無い項目では bar の左に置く。狭い画面 (`max-width: 680px`) では SVG の縮小による文字の潰れを防ぐため、スイムレーンを「上段ラベル + 下段フル幅バー」の等倍 2 段構成で再描画し、項目の一覧表を横スクロール不要のカードリストに切り替え、タップ操作では画面下部に詳細シートを表示する。GitHub への外部リンクは `owner/name` が GitHub の命名規則を満たし `local/` でないリポジトリ、正当な login 名の関係者、および push 済みのコミットにのみ付与する。表示の基準として想定していたモック `dev-trend-report-mock.html` は未入手のため、本構成は実装時に実際の描画を明暗双方で確認して定めた。
 
 ## CLI
 

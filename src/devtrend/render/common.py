@@ -138,6 +138,43 @@ class ItemView:
             return None
         return sanitize_text(self.summary.discussion)
 
+    @property
+    def authors(self) -> tuple[str, ...]:
+        """PR 作成者とコミット作成者を出現順・重複なしで並べる。"""
+        seen: list[str] = []
+        if self.item.pr is not None and self.item.pr.author:
+            name = sanitize_text(self.item.pr.author)
+            if name:
+                seen.append(name)
+        for commit in self.item.commits:
+            if commit.author:
+                name = sanitize_text(commit.author)
+                if name and name not in seen:
+                    seen.append(name)
+        return tuple(seen)
+
+    @property
+    def participants(self) -> tuple[str, ...]:
+        """レビューおよびコメントを行った関係者を重複なしで並べる (PR 作成者自身は除く)。"""
+        if self.item.pr is None:
+            return ()
+        pr_author = sanitize_text(self.item.pr.author) if self.item.pr.author else None
+        seen: list[str] = []
+        for raw in (*self.item.pr.reviewers, *self.item.pr.commenters):
+            name = sanitize_text(raw)
+            if name and name != pr_author and name not in seen:
+                seen.append(name)
+        return tuple(seen)
+
+    @property
+    def people(self) -> tuple[str, ...]:
+        """作成・コミット・レビュー・コメントに関与した全関係者。"""
+        seen = list(self.authors)
+        for name in self.participants:
+            if name not in seen:
+                seen.append(name)
+        return tuple(seen)
+
 
 @dataclass(frozen=True)
 class RepoView:
@@ -172,6 +209,14 @@ class ReportView:
 
     def all_items(self) -> list[ItemView]:
         return [item for repo in self.repos for item in repo.items]
+
+    def all_people(self) -> list[tuple[str, int]]:
+        """レポート全体に登場する関係者と関与項目数を、項目数の降順・名前順で返す。"""
+        counts: dict[str, int] = {}
+        for item in self.all_items():
+            for person in item.people:
+                counts[person] = counts.get(person, 0) + 1
+        return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower(), kv[0]))
 
     @staticmethod
     def build(report: Report, summaries: Mapping[str, Summary]) -> ReportView:

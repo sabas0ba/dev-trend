@@ -17,9 +17,14 @@ from devtrend.model import Item, Repo
 
 def merge_items(github: Item, local: Item, language: str) -> Item:
     """同じ branch の 2 項目を 1 つにする。状態と PR 情報は GitHub 側、未 push は local 側に従う。"""
-    known = {c.sha for c in github.commits}
+    local_authors = {c.sha: c.author for c in local.commits if c.author is not None}
+    github_commits = [
+        replace(c, author=local_authors[c.sha]) if c.author is None and c.sha in local_authors else c
+        for c in github.commits
+    ]
+    known = {c.sha for c in github_commits}
     extra = [replace(c, pushed=False) for c in local.commits if c.sha not in known]
-    commits = sorted(list(github.commits) + extra, key=lambda c: (c.date, c.sha))
+    commits = sorted(github_commits + extra, key=lambda c: (c.date, c.sha))
 
     # ローカルが先行していれば head もローカル側に合わせ、input_hash が変わって再要約の対象になる。
     local_ahead = bool(extra)

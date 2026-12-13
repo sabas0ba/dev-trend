@@ -49,6 +49,7 @@ def _commits(entries: list[LogEntry], unpushed: set[str]) -> list[Commit]:
             additions=e.additions,
             deletions=e.deletions,
             pushed=e.sha not in unpushed,
+            author=e.author,
         )
         for e in entries
     ]

@@ -36,6 +36,7 @@ class LogEntry:
     additions: int
     deletions: int
     files: tuple[tuple[str, int], ...]
+    author: str | None = None
 
 
 class Git:
@@ -118,10 +119,10 @@ class Git:
         return [line.strip() for line in self.run("rev-list", spec).splitlines() if line.strip()]
 
     def log(self, spec: str, *extra: str) -> list[LogEntry]:
-        """コミットごとの日付、件名、numstat。merge commit の差分は 1 親目に対するもの。"""
+        """コミットごとの日付、件名、作成者、numstat。merge commit の差分は 1 親目に対するもの。"""
         output = self.run(
             "log",
-            f"--format={_RECORD}%H{_FIELD}%aI{_FIELD}%s",
+            f"--format={_RECORD}%H{_FIELD}%aI{_FIELD}%s{_FIELD}%an",
             "--numstat",
             "--no-renames",
             # 既定では merge commit に numstat が付かないため、1 親目との差分を明示する。
@@ -134,7 +135,7 @@ class Git:
             if not record.strip():
                 continue
             header, _, body = record.partition("\n")
-            sha, raw_date, subject = (header.split(_FIELD) + ["", ""])[:3]
+            sha, raw_date, subject, raw_author = (header.split(_FIELD) + ["", "", ""])[:4]
             files: list[tuple[str, int]] = []
             additions = deletions = 0
             for line in body.splitlines():
@@ -156,6 +157,7 @@ class Git:
                     additions=additions,
                     deletions=deletions,
                     files=tuple(files),
+                    author=raw_author.strip() or None,
                 )
             )
         return entries
