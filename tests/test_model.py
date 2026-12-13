@@ -36,6 +36,24 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(report_to_dict(load_fixture()), load_fixture_dict())
 
 
+class AuthorKindTest(unittest.TestCase):
+    def test_missing_flag_means_not_a_login(self) -> None:
+        # 旧版のデータには区別が無い。login と確認できないものはリンクしない側に倒す。
+        def mutate(data):
+            for commit in data["repos"][1]["items"][2]["commits"]:
+                commit.pop("author_is_login", None)
+
+        report = report_from_dict(mutated_fixture(mutate))
+        self.assertFalse(any(c.author_is_login for r in report.repos for i in r.items for c in i.commits))
+
+    def test_flag_must_be_bool(self) -> None:
+        def mutate(data):
+            data["repos"][1]["items"][2]["commits"][0]["author_is_login"] = "yes"
+
+        with self.assertRaises(ModelError):
+            report_from_dict(mutated_fixture(mutate))
+
+
 class ValidationTest(unittest.TestCase):
     def assert_rejects(self, mutate, path_fragment: str) -> None:
         with self.assertRaises(ModelError) as raised:

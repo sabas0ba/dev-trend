@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 
-from devtrend.model import DateRange, Item, Repo, Report, State
+from devtrend.model import Commit, DateRange, Item, Repo, Report, State
 from devtrend.summary import Summary
 from devtrend.timeline import clamp, short_date, week_label, weeks_in
 
@@ -40,6 +40,29 @@ STATE_LABEL: Mapping[State, str] = {
 def sanitize_text(text: str) -> str:
     """1 行に収め、制御文字を除く。エスケープは形式ごとに別途行う。"""
     return " ".join(_CONTROL.sub(" ", text).split())
+
+
+@dataclass(frozen=True)
+class Person:
+    """レポートに出す関係者。
+
+    `is_login` が真のものは GitHub アカウントの login、偽のものは Git の author 名である。
+    author 名は login と同じ形でも別人のアカウントを指しうるため、`@` を付けずリンクもしない。
+    """
+
+    name: str
+    is_login: bool
+
+    @property
+    def label(self) -> str:
+        return f"@{self.name}" if self.is_login else self.name
+
+
+def commit_author(commit: Commit) -> Person | None:
+    if not commit.author:
+        return None
+    name = sanitize_text(commit.author)
+    return Person(name, commit.author_is_login) if name else None
 
 
 def display_width(text: str) -> int:
@@ -139,35 +162,38 @@ class ItemView:
         return sanitize_text(self.summary.discussion)
 
     @property
-    def authors(self) -> tuple[str, ...]:
-        """PR 作成者とコミット作成者を出現順・重複なしで並べる。"""
-        seen: list[str] = []
+    def authors(self) -> tuple[Person, ...]:
+        """PR 作成者とコミット作成者を出現順・重複なしで並べる。
+
+        login と author 名は表記が同じでも同一人物と確認できないため、別の関係者として扱う。
+        """
+        seen: list[Person] = []
         if self.item.pr is not None and self.item.pr.author:
             name = sanitize_text(self.item.pr.author)
             if name:
-                seen.append(name)
+                seen.append(Person(name, True))
         for commit in self.item.commits:
-            if commit.author:
-                name = sanitize_text(commit.author)
-                if name and name not in seen:
-                    seen.append(name)
+            person = commit_author(commit)
+            if person is not None and person not in seen:
+                seen.append(person)
         return tuple(seen)
 
     @property
-    def participants(self) -> tuple[str, ...]:
-        """レビューおよびコメントを行った関係者を重複なしで並べる (PR 作成者自身は除く)。"""
+    def participants(self) -> tuple[Person, ...]:
+        """レビューおよびコメントを行った関係者を重複なしで並べる (PR 作成者自身は除く)。いずれも login。"""
         if self.item.pr is None:
             return ()
         pr_author = sanitize_text(self.item.pr.author) if self.item.pr.author else None
-        seen: list[str] = []
+        seen: list[Person] = []
         for raw in (*self.item.pr.reviewers, *self.item.pr.commenters):
             name = sanitize_text(raw)
-            if name and name != pr_author and name not in seen:
-                seen.append(name)
+            person = Person(name, True)
+            if name and name != pr_author and person not in seen:
+                seen.append(person)
         return tuple(seen)
 
     @property
-    def people(self) -> tuple[str, ...]:
+    def people(self) -> tuple[Person, ...]:
         """作成・コミット・レビュー・コメントに関与した全関係者。"""
         seen = list(self.authors)
         for name in self.participants:
@@ -210,13 +236,13 @@ class ReportView:
     def all_items(self) -> list[ItemView]:
         return [item for repo in self.repos for item in repo.items]
 
-    def all_people(self) -> list[tuple[str, int]]:
+    def all_people(self) -> list[tuple[Person, int]]:
         """レポート全体に登場する関係者と関与項目数を、項目数の降順・名前順で返す。"""
-        counts: dict[str, int] = {}
+        counts: dict[Person, int] = {}
         for item in self.all_items():
             for person in item.people:
                 counts[person] = counts.get(person, 0) + 1
-        return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower(), kv[0]))
+        return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].name.lower(), kv[0].name, not kv[0].is_login))
 
     @staticmethod
     def build(report: Report, summaries: Mapping[str, Summary]) -> ReportView:

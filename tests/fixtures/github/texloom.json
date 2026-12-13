@@ -123,19 +123,25 @@
         "sha": "0000000000000000000000000000000000000701",
         "commit": {
           "author": {
-            "date": "2026-09-24T09:00:00Z"
+            "date": "2026-09-24T09:00:00Z",
+            "name": "Alice Dev"
           },
           "message": "feat: tileable noise output\n\nbody"
+        },
+        "author": {
+          "login": "alice"
         }
       },
       {
         "sha": "0000000000000000000000000000000000000702",
         "commit": {
           "author": {
-            "date": "2026-09-27T09:00:00Z"
+            "date": "2026-09-27T09:00:00Z",
+            "name": "dana"
           },
           "message": "feat(tiling): seam blending"
-        }
+        },
+        "author": null
       },
       {
         "sha": "0000000000000000000000000000000000000703",

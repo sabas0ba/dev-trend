@@ -160,7 +160,9 @@
               "subject": "feat: tileable noise output",
               "additions": 120,
               "deletions": 8,
-              "pushed": true
+              "pushed": true,
+              "author": "alice",
+              "author_is_login": true
             },
             {
               "sha": "0000000000000000000000000000000000000702",
@@ -168,7 +170,9 @@
               "subject": "feat(tiling): seam blending",
               "additions": 66,
               "deletions": 4,
-              "pushed": true
+              "pushed": true,
+              "author": "dana",
+              "author_is_login": false
             },
             {
               "sha": "0000000000000000000000000000000000000703",

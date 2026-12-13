@@ -340,7 +340,6 @@ if (dataEl) {
   const esc = (s) => String(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
-  const formatPerson = (name) => (name.includes(" ") || name.startsWith("@") ? name : `@${name}`);
   const fitText = (text, widthPx, fontPx = 12) => {
     let budget = widthPx;
     let out = "";
@@ -552,7 +551,7 @@ if (dataEl) {
       if (mob) {
         const labelY = top + 15;
         const refPart = item.ref !== "-" ? item.ref : item.state;
-        const primaryAuthor = item.authors && item.authors.length ? fitText(formatPerson(item.authors[0]), 92) : "";
+        const primaryAuthor = item.authors && item.authors.length ? fitText(item.authors[0], 92) : "";
         const rightMeta = [primaryAuthor, refPart].filter(Boolean).join(" ");
         out.push(`<text class="branch" x="${M_PAD_L}" y="${labelY}">${esc(fitText(item.branch, 220))}</text>`);
         out.push(`<text class="ref" x="${W - rightPad}" y="${labelY}" text-anchor="end">${esc(rightMeta)}</text>`);
@@ -998,7 +997,7 @@ if (dataEl) {
           li.appendChild(el("code", "tip-sha", c.sha));
         }
         li.appendChild(el("span", "tip-subj", c.subject || "(no subject)"));
-        const who = c.author ? `${formatPerson(c.author)} · ` : "";
+        const who = c.author ? `${c.author} · ` : "";
         const stat = `${who}+${c.additions} -${c.deletions}${c.pushed ? "" : " (unpushed)"}`;
         li.appendChild(el("span", "tip-stat", stat));
         ul.appendChild(li);
@@ -1012,10 +1011,10 @@ if (dataEl) {
     const appendPeopleLine = (parent, item) => {
       const parts = [];
       if (item.authors && item.authors.length) {
-        parts.push(`by ${item.authors.map(formatPerson).join(", ")}`);
+        parts.push(`by ${item.authors.join(", ")}`);
       }
       if (item.participants && item.participants.length) {
-        parts.push(`review/comment: ${item.participants.map(formatPerson).join(", ")}`);
+        parts.push(`review/comment: ${item.participants.join(", ")}`);
       }
       if (parts.length) parent.appendChild(el("div", "tip-sub", parts.join(" · ")));
     };

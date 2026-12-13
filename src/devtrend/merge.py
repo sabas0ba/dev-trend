@@ -19,7 +19,10 @@ def merge_items(github: Item, local: Item, language: str) -> Item:
     """同じ branch の 2 項目を 1 つにする。状態と PR 情報は GitHub 側、未 push は local 側に従う。"""
     local_authors = {c.sha: c.author for c in local.commits if c.author is not None}
     github_commits = [
-        replace(c, author=local_authors[c.sha]) if c.author is None and c.sha in local_authors else c
+        # ローカル clone の author 名は login ではない。
+        replace(c, author=local_authors[c.sha], author_is_login=False)
+        if c.author is None and c.sha in local_authors
+        else c
         for c in github.commits
     ]
     known = {c.sha for c in github_commits}

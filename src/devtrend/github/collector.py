@@ -57,6 +57,7 @@ class _CommitDetail:
     deletions: int
     files: tuple[tuple[str, int], ...]
     author: str | None = None
+    author_is_login: bool = False
 
 
 @dataclass
@@ -132,15 +133,19 @@ def _optional_login(data: Any) -> str | None:
     return None
 
 
-def _commit_author(data: Mapping[str, Any], inner_author: Mapping[str, Any]) -> str | None:
-    """GitHub アカウントの login を優先し、紐づけが無いコミットは Git の author 名を使う。"""
+def _commit_author(data: Mapping[str, Any], inner_author: Mapping[str, Any]) -> tuple[str | None, bool]:
+    """作成者と、それが login かどうか。
+
+    GitHub アカウントの login を優先し、紐づけが無いコミットは Git の author 名を使う。Git の author 名は
+    login と同じ形 (1 語の英数字など) でも同名の別アカウントを指しうるため、login かどうかを併せて返す。
+    """
     login = _optional_login(data.get("author"))
     if login is not None:
-        return login
+        return login, True
     name = inner_author.get("name")
     if isinstance(name, str) and name.strip():
-        return name.strip()
-    return None
+        return name.strip(), False
+    return None, False
 
 
 def branch_key_segment(branch: str) -> str:
@@ -223,11 +228,13 @@ def _commit_detail(ctx: _Context, sha: str) -> _CommitDetail:
         for entry in raw_files:
             if isinstance(entry, Mapping) and isinstance(entry.get("filename"), str):
                 files.append((entry["filename"], _int(entry, "changes", 0)))
+        author, author_is_login = _commit_author(data, inner_author)
         ctx.details[sha] = _CommitDetail(
             additions=_int(stats, "additions", 0),
             deletions=_int(stats, "deletions", 0),
             files=tuple(files),
-            author=_commit_author(data, inner_author),
+            author=author,
+            author_is_login=author_is_login,
         )
     return ctx.details[sha]
 
@@ -238,6 +245,7 @@ class _RawCommit:
     date: date
     subject: str
     author: str | None = None
+    author_is_login: bool = False
 
 
 def _raw_commits(entries: Iterable[Any]) -> list[_RawCommit]:
@@ -247,12 +255,14 @@ def _raw_commits(entries: Iterable[Any]) -> list[_RawCommit]:
         data = _mapping(entry, "commits")
         inner = _mapping(data.get("commit"), "commit")
         author = inner.get("author") if isinstance(inner.get("author"), Mapping) else {}
+        name, is_login = _commit_author(data, author)
         commits.append(
             _RawCommit(
                 sha=_str(data, "sha"),
                 date=_datetime(_str(author, "date")).date(),
                 subject=_str(inner, "message", "").split("\n", 1)[0],
-                author=_commit_author(data, author),
+                author=name,
+                author_is_login=is_login,
             )
         )
     commits.sort(key=lambda c: (c.date, c.sha))
@@ -263,6 +273,8 @@ def _commits_with_details(ctx: _Context, raw: Iterable[_RawCommit]) -> list[Comm
     commits: list[Commit] = []
     for entry in raw:
         detail = _commit_detail(ctx, entry.sha)
+        # 作成者は一覧応答を優先し、欠けている場合だけ詳細応答で補う。名前と login の区別は同じ側から取る。
+        source = entry if entry.author else detail
         commits.append(
             Commit(
                 sha=entry.sha,
@@ -271,7 +283,8 @@ def _commits_with_details(ctx: _Context, raw: Iterable[_RawCommit]) -> list[Comm
                 additions=detail.additions,
                 deletions=detail.deletions,
                 pushed=True,
-                author=entry.author or detail.author,
+                author=source.author,
+                author_is_login=source.author_is_login,
             )
         )
     return commits
