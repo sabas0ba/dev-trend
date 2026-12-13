@@ -14,7 +14,7 @@ from datetime import date
 from devtrend.model import DateRange, report_from_dict
 from devtrend.render import OUTPUT_FILES, ReportView, render_all
 from devtrend.render.ascii import MAX_COLUMNS, choose_days_per_char, render_ascii
-from devtrend.render.common import Person, display_width, truncate_to_width
+from devtrend.render.common import Person, count_text, display_width, truncate_to_width
 from devtrend.render.html import TOOL_REPO_URL, github_commit_url, github_repo_url, github_user_url, render_html
 from devtrend.render.mermaid import gantt_text, markdown_text, render_mermaid
 from devtrend.summary import Summary
@@ -220,6 +220,18 @@ class HtmlTest(unittest.TestCase):
         self.assertEqual([p.label for p in pr7.authors], ["@alice", "alice", "Alice Dev"])
         html = render_html(view)
         self.assertEqual(html.count('href="https://github.com/alice"'), html.count(">@alice</a>"))
+
+    def test_count_units_are_singular_for_one(self) -> None:
+        self.assertEqual(count_text(1, "commit"), "1 commit")
+        self.assertEqual(count_text(0, "commit"), "0 commits")
+        self.assertEqual(count_text(2, "repo"), "2 repos")
+        html = render_html(ReportView.build(load_fixture(), sample_summaries()))
+        # PR #13 はコミット 1 件。狭い画面のカードは data-unit を単位として表示する。
+        self.assertIn('<td data-col="commits" class="num" data-unit="commit">1</td>', html)
+        self.assertIn('<td data-col="commits" class="num" data-unit="commits">5</td>', html)
+        self.assertNotIn(" 1 commits", html)
+        self.assertIn('content: " " attr(data-unit)', html)
+        self.assertNotIn('content: " commits"', html)
 
     def test_interactive_controls_collapse_and_commit_tooltips(self) -> None:
         html = render_html(ReportView.build(load_fixture(), sample_summaries()))

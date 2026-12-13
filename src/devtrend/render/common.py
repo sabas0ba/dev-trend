@@ -42,6 +42,12 @@ def sanitize_text(text: str) -> str:
     return " ".join(_CONTROL.sub(" ", text).split())
 
 
+def count_text(count: int, singular: str, plural: str | None = None) -> str:
+    """件数と単位。英語の単位語は 1 件のときだけ単数形にする。"""
+    unit = singular if count == 1 else (plural or f"{singular}s")
+    return f"{count} {unit}"
+
+
 @dataclass(frozen=True)
 class Person:
     """レポートに出す関係者。
@@ -123,9 +129,7 @@ class ItemView:
 
     @property
     def stats_text(self) -> str:
-        count = len(self.item.commits)
-        unit = "commit" if count == 1 else "commits"
-        text = f"{count} {unit}  +{self.item.additions} -{self.item.deletions}"
+        text = f"{count_text(len(self.item.commits), 'commit')}  +{self.item.additions} -{self.item.deletions}"
         if self.item.unpushed_count:
             text += f"  ({self.item.unpushed_count} unpushed)"
         return text

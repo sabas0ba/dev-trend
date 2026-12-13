@@ -25,6 +25,7 @@ from devtrend.render.common import (
     RepoView,
     ReportView,
     commit_author,
+    count_text,
     sanitize_text,
 )
 from devtrend.render.html_client import CLIENT_JS, CSS
@@ -241,7 +242,7 @@ def _commit_day_tooltip(day: date, commits: Sequence[Commit]) -> str:
     ]
     if len(commits) > 5:
         parts.append(f"+{len(commits) - 5} more")
-    return f"{day.isoformat()} ({len(commits)} commits): " + " / ".join(parts)
+    return f"{day.isoformat()} ({count_text(len(commits), 'commit')}): " + " / ".join(parts)
 
 
 def _swimlane_svg(view: ReportView, repo: RepoView, scale: _TimeScale) -> str:
@@ -478,7 +479,7 @@ def _controls_html(view: ReportView) -> str:
         '<button type="button" class="chip" data-state="local" aria-pressed="false"><i class="sw-state local"></i>L local</button>'
         "</div>"
         '<div class="controls-status">'
-        f'<span id="dt-count" class="muted">{len(all_items)} / {len(all_items)} items ({active_repos} repos)</span>'
+        f'<span id="dt-count" class="muted">{len(all_items)} / {count_text(len(all_items), "item")} ({count_text(active_repos, "repo")})</span>'
         '<button type="button" id="dt-reset" class="btn-small" hidden>リセット</button>'
         "</div>"
         "</div>"
@@ -506,8 +507,6 @@ def _controls_html(view: ReportView) -> str:
 
 
 def _repo_summary_html(repo: RepoView, repo_index: int) -> str:
-    count = len(repo.items)
-    unit = "item" if count == 1 else "items"
     repo_url = github_repo_url(repo.repo.id)
     pill = (
         ""
@@ -520,7 +519,7 @@ def _repo_summary_html(repo: RepoView, repo_index: int) -> str:
         '<summary class="repo-summary">'
         f'<span class="repo-title"><span class="chevron" aria-hidden="true"></span>{sw}'
         f'<span class="repo-name">{esc(repo.label)}</span>'
-        f'<span class="repo-meta muted" data-role="count">{count} {unit}</span></span>'
+        f'<span class="repo-meta muted" data-role="count">{count_text(len(repo.items), "item")}</span></span>'
         f"{pill}</summary>"
     )
 
@@ -569,7 +568,9 @@ def _items_table(view: ReportView) -> str:
             f'<td data-col="state"><span class="state {_STATE_CLASS[item.state]}">{esc(STATE_SYMBOL[item.state])} {esc(item.state.value)}</span></td>'
             f'<td data-col="people">{_people_cell_html(item)}</td>'
             f'<td data-col="period">{esc(item.period_text)}</td>'
-            f'<td data-col="commits" class="num">{len(item.item.commits)}</td>'
+            # 狭い画面のカード表示では CSS が data-unit を単位として後置する。
+            f'<td data-col="commits" class="num" data-unit="{"commit" if len(item.item.commits) == 1 else "commits"}">'
+            f"{len(item.item.commits)}</td>"
             f'<td data-col="diff" class="num">+{item.item.additions} -{item.item.deletions}</td>'
             f'<td data-col="comments" class="num">{"" if pr is None else pr.comment_count}</td>'
             f'<td data-col="review">{"" if pr is None or not pr.review_decision else esc(pr.review_decision)}</td>'
