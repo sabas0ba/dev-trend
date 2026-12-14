@@ -157,6 +157,11 @@ class CollectorTest(ExpectedFileMixin):
         self.assertEqual((pr7.ahead, pr7.behind), (3, 1))
         assert pr7.pr is not None and pr7.discussion is not None
         self.assertEqual(pr7.pr.author, "alice")
+        # 紐づけのあるコミットは login、無いものは Git の author 名 (login ではない)、どちらも無ければ空。
+        self.assertEqual(
+            [(c.author, c.author_is_login) for c in pr7.commits],
+            [("alice", True), ("dana", False), (None, False)],
+        )
         self.assertEqual(pr7.pr.reviewers, ("carol", "bob"))
         self.assertEqual(pr7.pr.commenters, ("bob",))
         self.assertEqual(pr7.pr.review_decision, "CHANGES_REQUESTED")

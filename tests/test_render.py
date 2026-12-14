@@ -14,7 +14,7 @@ from datetime import date
 from devtrend.model import DateRange, report_from_dict
 from devtrend.render import OUTPUT_FILES, ReportView, render_all
 from devtrend.render.ascii import MAX_COLUMNS, choose_days_per_char, render_ascii
-from devtrend.render.common import display_width, truncate_to_width
+from devtrend.render.common import Person, count_text, display_width, truncate_to_width
 from devtrend.render.html import TOOL_REPO_URL, github_commit_url, github_repo_url, github_user_url, render_html
 from devtrend.render.mermaid import gantt_text, markdown_text, render_mermaid
 from devtrend.summary import Summary
@@ -192,8 +192,46 @@ class HtmlTest(unittest.TestCase):
         self.assertIn('id="dt-user"', html)
         self.assertIsNone(github_repo_url("local/my-repo"))
         self.assertIsNone(github_commit_url("sample-user/texloom", "a" * 40, pushed=False))
-        self.assertIsNone(github_user_url("Alice Dev", "sample-user/texloom"))
-        self.assertIsNone(github_user_url("alice", "local/my-repo"))
+        self.assertIsNone(github_user_url(Person("Alice Dev", False), "sample-user/texloom"))
+        self.assertIsNone(github_user_url(Person("alice", True), "local/my-repo"))
+        self.assertEqual(github_user_url(Person("alice", True), "sample-user/texloom"), "https://github.com/alice")
+
+    def test_author_name_is_not_treated_as_login(self) -> None:
+        # Git の author 名は 1 語でも login と確認できないため、@ を付けずリンクもしない。
+        self.assertIsNone(github_user_url(Person("dana", False), "sample-user/texloom"))
+        html = render_html(ReportView.build(load_fixture(), sample_summaries()))
+        self.assertNotIn("github.com/dana", html)
+        self.assertNotIn("@dana", html)
+        self.assertIn("dana", html)
+        self.assertIn('<option value="dana">dana (1)</option>', html)
+        match = re.search(r'<script type="application/json" id="devtrend-data">(.*?)</script>', html)
+        payload = json.loads(match.group(1))
+        pr7 = next(i for r in payload["repos"] for i in r["items"] if i["key"] == "sample-user/texloom/pr-7")
+        self.assertEqual(pr7["authors"], ["@alice", "dana", "Alice Dev"])
+        self.assertEqual([c["author"] for c in pr7["commits"]], ["@alice", "@alice", "dana", "Alice Dev", "Alice Dev"])
+
+    def test_same_text_login_and_name_stay_distinct(self) -> None:
+        def mutate(data):
+            commits = data["repos"][1]["items"][2]["commits"]
+            commits[2]["author"] = "alice"
+
+        view = ReportView.build(report_from_dict(mutated_fixture(mutate)), {})
+        pr7 = next(i for i in view.all_items() if i.key == "sample-user/texloom/pr-7")
+        self.assertEqual([p.label for p in pr7.authors], ["@alice", "alice", "Alice Dev"])
+        html = render_html(view)
+        self.assertEqual(html.count('href="https://github.com/alice"'), html.count(">@alice</a>"))
+
+    def test_count_units_are_singular_for_one(self) -> None:
+        self.assertEqual(count_text(1, "commit"), "1 commit")
+        self.assertEqual(count_text(0, "commit"), "0 commits")
+        self.assertEqual(count_text(2, "repo"), "2 repos")
+        html = render_html(ReportView.build(load_fixture(), sample_summaries()))
+        # PR #13 はコミット 1 件。狭い画面のカードは data-unit を単位として表示する。
+        self.assertIn('<td data-col="commits" class="num" data-unit="commit">1</td>', html)
+        self.assertIn('<td data-col="commits" class="num" data-unit="commits">5</td>', html)
+        self.assertNotIn(" 1 commits", html)
+        self.assertIn('content: " " attr(data-unit)', html)
+        self.assertNotIn('content: " commits"', html)
 
     def test_interactive_controls_collapse_and_commit_tooltips(self) -> None:
         html = render_html(ReportView.build(load_fixture(), sample_summaries()))

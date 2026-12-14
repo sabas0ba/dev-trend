@@ -72,6 +72,9 @@ class Commit:
     deletions: int
     pushed: bool = True
     author: str | None = None
+    # author が GitHub アカウントの login かどうか。紐づけの無いコミットとローカル clone 由来の
+    # コミットは Git の author 名であり、login と同じ形の名前でも別人のアカウントを指しうる。
+    author_is_login: bool = False
 
 
 @dataclass(frozen=True)
@@ -286,6 +289,9 @@ def _commit_from_dict(data: Any, path: str) -> Commit:
     mapping = _expect_mapping(data, path)
     pushed = _get(mapping, "pushed", path, required=False)
     author = _get(mapping, "author", path, required=False)
+    # 未記載は login と確認できないものとして扱う。この区別が無い旧版のデータでは、
+    # 誤ったプロフィールへのリンクよりリンクの欠落を選ぶ。
+    author_is_login = _get(mapping, "author_is_login", path, required=False)
     return Commit(
         sha=_expect_sha(_get(mapping, "sha", path), f"{path}.sha"),
         date=_expect_date(_get(mapping, "date", path), f"{path}.date"),
@@ -294,6 +300,9 @@ def _commit_from_dict(data: Any, path: str) -> Commit:
         deletions=_expect_int(_get(mapping, "deletions", path), f"{path}.deletions"),
         pushed=True if pushed is None else _expect_bool(pushed, f"{path}.pushed"),
         author=None if author is None else _expect_str(author, f"{path}.author"),
+        author_is_login=False
+        if author is None or author_is_login is None
+        else _expect_bool(author_is_login, f"{path}.author_is_login"),
     )
 
 
@@ -597,7 +606,7 @@ def report_to_dict(report: Report) -> dict[str, Any]:
                     "additions": c.additions,
                     "deletions": c.deletions,
                     "pushed": c.pushed,
-                    **({} if c.author is None else {"author": c.author}),
+                    **({} if c.author is None else {"author": c.author, "author_is_login": c.author_is_login}),
                 }
                 for c in item.commits
             ],

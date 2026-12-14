@@ -180,11 +180,11 @@
           "end": "2026-10-04",
           "head_sha": "0000000000000000000000000000000000000705",
           "commits": [
-            {"sha": "0000000000000000000000000000000000000701", "date": "2026-09-24", "subject": "feat: tileable noise output", "additions": 120, "deletions": 8, "pushed": true, "author": "alice"},
-            {"sha": "0000000000000000000000000000000000000702", "date": "2026-09-27", "subject": "feat: seam blending", "additions": 66, "deletions": 4, "pushed": true, "author": "alice"},
-            {"sha": "0000000000000000000000000000000000000703", "date": "2026-09-30", "subject": "fix: boundary interpolation", "additions": 18, "deletions": 11, "pushed": true, "author": "alice"},
-            {"sha": "0000000000000000000000000000000000000704", "date": "2026-10-03", "subject": "feat: preview tiling grid", "additions": 44, "deletions": 2, "pushed": false, "author": "Alice Dev"},
-            {"sha": "0000000000000000000000000000000000000705", "date": "2026-10-04", "subject": "test: tiling seams", "additions": 52, "deletions": 0, "pushed": false, "author": "Alice Dev"}
+            {"sha": "0000000000000000000000000000000000000701", "date": "2026-09-24", "subject": "feat: tileable noise output", "additions": 120, "deletions": 8, "pushed": true, "author": "alice", "author_is_login": true},
+            {"sha": "0000000000000000000000000000000000000702", "date": "2026-09-27", "subject": "feat: seam blending", "additions": 66, "deletions": 4, "pushed": true, "author": "alice", "author_is_login": true},
+            {"sha": "0000000000000000000000000000000000000703", "date": "2026-09-30", "subject": "fix: boundary interpolation", "additions": 18, "deletions": 11, "pushed": true, "author": "dana", "author_is_login": false},
+            {"sha": "0000000000000000000000000000000000000704", "date": "2026-10-03", "subject": "feat: preview tiling grid", "additions": 44, "deletions": 2, "pushed": false, "author": "Alice Dev", "author_is_login": false},
+            {"sha": "0000000000000000000000000000000000000705", "date": "2026-10-04", "subject": "test: tiling seams", "additions": 52, "deletions": 0, "pushed": false, "author": "Alice Dev", "author_is_login": false}
           ],
           "ahead": 5,
           "behind": 2,

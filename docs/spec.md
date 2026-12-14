@@ -123,7 +123,7 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
           "head_sha": "<40 桁>",
           "commits": [
             {"sha": "<40 桁>", "date": "2026-09-24", "subject": "feat: ...",
-             "additions": 120, "deletions": 8, "pushed": true, "author": "alice"}
+             "additions": 120, "deletions": 8, "pushed": true, "author": "alice", "author_is_login": true}
           ],
           "ahead": 5,
           "behind": 2,
@@ -166,6 +166,8 @@ REST では GraphQL の `reviewDecision` と `closingIssuesReferences` を直接
 | closed | PR が未マージで close |
 | branch | PR のない branch (GitHub 上に存在) |
 | local | ローカルにのみ存在する branch |
+
+コミットの `author` は作成者、`author_is_login` はそれが GitHub アカウントの login かどうかである。GitHub API がコミットに紐づくアカウントを返す場合は login (`true`)、紐づけが無い場合とローカル clone 由来のコミットは Git の author 名 (`false`) を記録する。Git の author 名は 1 語の英数字でも同名の別アカウントを指しうるため、login として扱わない。`author_is_login` の無い旧版のデータは `false` とみなす。どちらも作成者が取れないコミットでは省略する。PR の `author`、`reviewers`、`commenters` は常に login である。
 
 `history` はスナップショット蓄積が有効なときだけ入る ahead / behind の推移 (古い順) で、HTML の詳細に表として出す。`discussion` は prepare がコンテキストに載せる議論の本文であり、render は参照しない。PR のない項目では省略する。`comments` の `kind` は issue (PR 本体のコメント)、review (行コメント)、review_summary (レビュー本文。`state` を持つ) の 3 種で、時刻順に並ぶ。
 
@@ -347,7 +349,7 @@ gantt
 6. リポジトリごとに折りたたみ可能な項目詳細 (取得元、head、作成者・レビュアー・コメント参加者、ahead/behind、PR・Issue・push 済みコミットへの GitHub リンク、抽出要約、文章要約、コミット一覧)
 7. フッタ (生成元 `sabas0ba/dev-trend` へのリンク)
 
-要約の見出しは bar の右に置き、右に余白が無い項目では bar の左に置く。狭い画面 (`max-width: 680px`) では SVG の縮小による文字の潰れを防ぐため、スイムレーンを「上段ラベル + 下段フル幅バー」の等倍 2 段構成で再描画し、項目の一覧表を横スクロール不要のカードリストに切り替え、タップ操作では画面下部に詳細シートを表示する。GitHub への外部リンクは `owner/name` が GitHub の命名規則を満たし `local/` でないリポジトリ、正当な login 名の関係者、および push 済みのコミットにのみ付与する。表示の基準として想定していたモック `dev-trend-report-mock.html` は未入手のため、本構成は実装時に実際の描画を明暗双方で確認して定めた。
+要約の見出しは bar の右に置き、右に余白が無い項目では bar の左に置く。狭い画面 (`max-width: 680px`) では SVG の縮小による文字の潰れを防ぐため、スイムレーンを「上段ラベル + 下段フル幅バー」の等倍 2 段構成で再描画し、項目の一覧表を横スクロール不要のカードリストに切り替え、タップ操作では画面下部に詳細シートを表示する。GitHub への外部リンクは `owner/name` が GitHub の命名規則を満たし `local/` でないリポジトリ、正当な login 名の関係者、および push 済みのコミットにのみ付与する。関係者は login を `@login`、Git の author 名を名前のまま表示し、author 名にはリンクを付けない。login と author 名は表記が同じでも同一人物と確認できないため、関係者フィルタでも別の項目にする。件数に付ける英語の単位語 (commit、item、repo) は 1 件のとき単数形にする。表示の基準として想定していたモック `dev-trend-report-mock.html` は未入手のため、本構成は実装時に実際の描画を明暗双方で確認して定めた。
 
 ## CLI
 

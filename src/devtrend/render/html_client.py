@@ -281,7 +281,7 @@ ul { margin: 6px 0; padding-left: 20px; }
   table.items td[data-col="people"] { order: 5; flex: 1 0 100%; color: var(--ink-2); }
   table.items td[data-col="period"] { order: 6; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   table.items td[data-col="commits"] { order: 7; color: var(--ink-2); text-align: left; }
-  table.items td[data-col="commits"]::after { content: " commits"; }
+  table.items td[data-col="commits"]::after { content: " " attr(data-unit); }
   table.items td[data-col="diff"] { order: 8; color: var(--ink-2); text-align: left; }
   table.items td[data-col="comments"] { order: 9; color: var(--muted); text-align: left; }
   table.items td[data-col="comments"]::before { content: "comments "; }
@@ -340,7 +340,8 @@ if (dataEl) {
   const esc = (s) => String(s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
-  const formatPerson = (name) => (name.includes(" ") || name.startsWith("@") ? name : `@${name}`);
+  // 英語の単位語は 1 件のときだけ単数形にする (render/common.py の count_text と同じ規則)。
+  const countText = (n, singular) => `${n} ${n === 1 ? singular : `${singular}s`}`;
   const fitText = (text, widthPx, fontPx = 12) => {
     let budget = widthPx;
     let out = "";
@@ -552,7 +553,7 @@ if (dataEl) {
       if (mob) {
         const labelY = top + 15;
         const refPart = item.ref !== "-" ? item.ref : item.state;
-        const primaryAuthor = item.authors && item.authors.length ? fitText(formatPerson(item.authors[0]), 92) : "";
+        const primaryAuthor = item.authors && item.authors.length ? fitText(item.authors[0], 92) : "";
         const rightMeta = [primaryAuthor, refPart].filter(Boolean).join(" ");
         out.push(`<text class="branch" x="${M_PAD_L}" y="${labelY}">${esc(fitText(item.branch, 220))}</text>`);
         out.push(`<text class="ref" x="${W - rightPad}" y="${labelY}" text-anchor="end">${esc(rightMeta)}</text>`);
@@ -733,7 +734,7 @@ if (dataEl) {
           const body = laneCard.querySelector(".repo-body");
           if (body) body.innerHTML = renderSwimlaneSvg(repo, matched, weeks);
           const badge = laneCard.querySelector("[data-role='count']");
-          if (badge) badge.textContent = `${matched.length} ${matched.length === 1 ? "item" : "items"}`;
+          if (badge) badge.textContent = countText(matched.length, "item");
         }
       }
 
@@ -741,7 +742,7 @@ if (dataEl) {
       if (detailCard) {
         detailCard.hidden = matched.length === 0;
         const badge = detailCard.querySelector("[data-role='count']");
-        if (badge) badge.textContent = `${matched.length} ${matched.length === 1 ? "item" : "items"}`;
+        if (badge) badge.textContent = countText(matched.length, "item");
       }
     }
 
@@ -755,7 +756,7 @@ if (dataEl) {
     renderWeekly(weeks);
 
     if (countEl) {
-      countEl.textContent = `${visibleCount} / ${totalItemCount} items (${visibleRepos} repos)`;
+      countEl.textContent = `${visibleCount} / ${countText(totalItemCount, "item")} (${countText(visibleRepos, "repo")})`;
     }
     const isDefault = state.query === "" && state.userFilter === "" && state.stateFilter === "all" &&
       state.selStart === minDay && state.selEnd === maxDay;
@@ -998,13 +999,13 @@ if (dataEl) {
           li.appendChild(el("code", "tip-sha", c.sha));
         }
         li.appendChild(el("span", "tip-subj", c.subject || "(no subject)"));
-        const who = c.author ? `${formatPerson(c.author)} · ` : "";
+        const who = c.author ? `${c.author} · ` : "";
         const stat = `${who}+${c.additions} -${c.deletions}${c.pushed ? "" : " (unpushed)"}`;
         li.appendChild(el("span", "tip-stat", stat));
         ul.appendChild(li);
       }
       if (commits.length > maxItems) {
-        ul.appendChild(el("li", "tip-hint", `+ 他 ${commits.length - maxItems} commits`));
+        ul.appendChild(el("li", "tip-hint", `+ 他 ${countText(commits.length - maxItems, "commit")}`));
       }
       parent.appendChild(ul);
     };
@@ -1012,10 +1013,10 @@ if (dataEl) {
     const appendPeopleLine = (parent, item) => {
       const parts = [];
       if (item.authors && item.authors.length) {
-        parts.push(`by ${item.authors.map(formatPerson).join(", ")}`);
+        parts.push(`by ${item.authors.join(", ")}`);
       }
       if (item.participants && item.participants.length) {
-        parts.push(`review/comment: ${item.participants.map(formatPerson).join(", ")}`);
+        parts.push(`review/comment: ${item.participants.join(", ")}`);
       }
       if (parts.length) parent.appendChild(el("div", "tip-sub", parts.join(" · ")));
     };
@@ -1051,8 +1052,7 @@ if (dataEl) {
 
       const add = commits.reduce((a, c) => a + c.additions, 0);
       const del = commits.reduce((a, c) => a + c.deletions, 0);
-      const unit = commits.length === 1 ? "commit" : "commits";
-      frag.appendChild(el("div", "tip-sub", `${dateStr} · ${commits.length} ${unit} · +${add} -${del}`));
+      frag.appendChild(el("div", "tip-sub", `${dateStr} · ${countText(commits.length, "commit")} · +${add} -${del}`));
       appendCommitList(frag, commits, isPinned ? 12 : 8, isPinned);
       if (isPinned) appendPinnedActions(frag, item, true);
       return frag;
@@ -1069,8 +1069,7 @@ if (dataEl) {
       if (item.prTitle) frag.appendChild(el("div", "tip-title", item.prTitle));
       appendPeopleLine(frag, item);
 
-      const unit = item.commits.length === 1 ? "commit" : "commits";
-      let meta = `${item.start} .. ${item.end} · ${item.commits.length} ${unit} · +${item.additions} -${item.deletions}`;
+      let meta = `${item.start} .. ${item.end} · ${countText(item.commits.length, "commit")} · +${item.additions} -${item.deletions}`;
       if (item.unpushedCount) meta += ` (${item.unpushedCount} unpushed)`;
       if (item.ahead !== null && item.behind !== null) meta += ` · ahead ${item.ahead} / behind ${item.behind}`;
       frag.appendChild(el("div", "tip-sub", meta));
@@ -1091,7 +1090,7 @@ if (dataEl) {
       const head = el("div", "tip-head", `${seg.dataset.week} (${seg.dataset.weekRange})`);
       frag.appendChild(wrapTop(head, isPinned));
       frag.appendChild(
-        el("div", "tip-sub", `${seg.dataset.series}: ${seg.dataset.count} commits (週合計 ${seg.dataset.total})`)
+        el("div", "tip-sub", `${seg.dataset.series}: ${countText(Number(seg.dataset.count), "commit")} (週合計 ${seg.dataset.total})`)
       );
       return frag;
     };

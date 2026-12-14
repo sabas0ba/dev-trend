@@ -18,7 +18,16 @@ from typing import Any, Final
 
 from devtrend.keys import key_to_html_id
 from devtrend.model import Commit, State
-from devtrend.render.common import STATE_SYMBOL, ItemView, RepoView, ReportView, sanitize_text
+from devtrend.render.common import (
+    STATE_SYMBOL,
+    ItemView,
+    Person,
+    RepoView,
+    ReportView,
+    commit_author,
+    count_text,
+    sanitize_text,
+)
 from devtrend.render.html_client import CLIENT_JS, CSS
 from devtrend.timeline import short_date
 
@@ -129,21 +138,25 @@ def github_branch_url(repo_id: str, branch: str, sources: Sequence[str], state: 
     return f"{base}/tree/{encoded}"
 
 
-def github_user_url(username: str, repo_id: str) -> str | None:
-    """GitHub 上のリポジトリに紐づく正当な login 名にのみプロフィール URL を返す。"""
-    if github_repo_url(repo_id) is None or username == "ghost":
+def github_user_url(person: Person, repo_id: str) -> str | None:
+    """GitHub 上のリポジトリに紐づく正当な login にのみプロフィール URL を返す。
+
+    Git の author 名は login と同じ形でも別人のアカウントを指しうるため、リンクしない。
+    """
+    if not person.is_login or github_repo_url(repo_id) is None or person.name == "ghost":
         return None
-    if not _GITHUB_LOGIN_RE.match(username):
+    if not _GITHUB_LOGIN_RE.match(person.name):
         return None
-    return f"https://github.com/{username}"
+    return f"https://github.com/{person.name}"
 
 
-def _format_person(name: str) -> str:
-    return name if " " in name or name.startswith("@") else f"@{name}"
+def _person_html(person: Person, repo_id: str) -> str:
+    return _ext_link(github_user_url(person, repo_id), esc(person.label))
 
 
-def _person_html(name: str, repo_id: str) -> str:
-    return _ext_link(github_user_url(name, repo_id), esc(_format_person(name)))
+def _author_suffix(commit: Commit, sep: str) -> str:
+    person = commit_author(commit)
+    return "" if person is None else f"{sep}{person.label}"
 
 
 def _ext_link(url: str | None, inner_html: str, *, cls: str = "ext-link", title: str | None = None) -> str:
@@ -218,18 +231,18 @@ def _group_commits_by_day(item: ItemView) -> list[tuple[date, list[Commit]]]:
 def _commit_day_tooltip(day: date, commits: Sequence[Commit]) -> str:
     if len(commits) == 1:
         c = commits[0]
-        author = f"  {_format_person(sanitize_text(c.author))}" if c.author else ""
+        author = _author_suffix(c, "  ")
         suffix = "" if c.pushed else " (unpushed)"
         return f"{day.isoformat()}  {c.sha[:7]}{author}  {c.subject}  +{c.additions} -{c.deletions}{suffix}"
     parts = [
         f"{c.sha[:7]}"
-        + (f" {_format_person(sanitize_text(c.author))}" if c.author else "")
+        + _author_suffix(c, " ")
         + f" {c.subject} (+{c.additions} -{c.deletions})"
         for c in commits[:5]
     ]
     if len(commits) > 5:
         parts.append(f"+{len(commits) - 5} more")
-    return f"{day.isoformat()} ({len(commits)} commits): " + " / ".join(parts)
+    return f"{day.isoformat()} ({count_text(len(commits), 'commit')}): " + " / ".join(parts)
 
 
 def _swimlane_svg(view: ReportView, repo: RepoView, scale: _TimeScale) -> str:
@@ -252,7 +265,7 @@ def _swimlane_svg(view: ReportView, repo: RepoView, scale: _TimeScale) -> str:
         top = HEADER_HEIGHT + LANE_HEIGHT * index
         mid = top + LANE_HEIGHT / 2
         state_class = _STATE_CLASS[item.state]
-        by_text = f"  by {', '.join(_format_person(a) for a in item.authors)}" if item.authors else ""
+        by_text = f"  by {', '.join(a.label for a in item.authors)}" if item.authors else ""
         tooltip = f"{item.item.branch} {item.ref}  {item.state.value}{by_text}  {item.period_text}  {item.stats_text}"
         out.append(
             f'<a href="#{key_to_html_id(item.key)}" class="lane {state_class}" data-item-key="{esc(item.key)}">'
@@ -434,7 +447,7 @@ def _controls_html(view: ReportView) -> str:
     if people:
         options = [f'<option value="">関係者: すべて ({len(people)})</option>']
         options.extend(
-            f'<option value="{esc(person)}">{esc(_format_person(person))} ({count})</option>'
+            f'<option value="{esc(person.label)}">{esc(person.label)} ({count})</option>'
             for person, count in people
         )
         user_select = (
@@ -466,7 +479,7 @@ def _controls_html(view: ReportView) -> str:
         '<button type="button" class="chip" data-state="local" aria-pressed="false"><i class="sw-state local"></i>L local</button>'
         "</div>"
         '<div class="controls-status">'
-        f'<span id="dt-count" class="muted">{len(all_items)} / {len(all_items)} items ({active_repos} repos)</span>'
+        f'<span id="dt-count" class="muted">{len(all_items)} / {count_text(len(all_items), "item")} ({count_text(active_repos, "repo")})</span>'
         '<button type="button" id="dt-reset" class="btn-small" hidden>リセット</button>'
         "</div>"
         "</div>"
@@ -494,8 +507,6 @@ def _controls_html(view: ReportView) -> str:
 
 
 def _repo_summary_html(repo: RepoView, repo_index: int) -> str:
-    count = len(repo.items)
-    unit = "item" if count == 1 else "items"
     repo_url = github_repo_url(repo.repo.id)
     pill = (
         ""
@@ -508,7 +519,7 @@ def _repo_summary_html(repo: RepoView, repo_index: int) -> str:
         '<summary class="repo-summary">'
         f'<span class="repo-title"><span class="chevron" aria-hidden="true"></span>{sw}'
         f'<span class="repo-name">{esc(repo.label)}</span>'
-        f'<span class="repo-meta muted" data-role="count">{count} {unit}</span></span>'
+        f'<span class="repo-meta muted" data-role="count">{count_text(len(repo.items), "item")}</span></span>'
         f"{pill}</summary>"
     )
 
@@ -557,7 +568,9 @@ def _items_table(view: ReportView) -> str:
             f'<td data-col="state"><span class="state {_STATE_CLASS[item.state]}">{esc(STATE_SYMBOL[item.state])} {esc(item.state.value)}</span></td>'
             f'<td data-col="people">{_people_cell_html(item)}</td>'
             f'<td data-col="period">{esc(item.period_text)}</td>'
-            f'<td data-col="commits" class="num">{len(item.item.commits)}</td>'
+            # 狭い画面のカード表示では CSS が data-unit を単位として後置する。
+            f'<td data-col="commits" class="num" data-unit="{"commit" if len(item.item.commits) == 1 else "commits"}">'
+            f"{len(item.item.commits)}</td>"
             f'<td data-col="diff" class="num">+{item.item.additions} -{item.item.deletions}</td>'
             f'<td data-col="comments" class="num">{"" if pr is None else pr.comment_count}</td>'
             f'<td data-col="review">{"" if pr is None or not pr.review_decision else esc(pr.review_decision)}</td>'
@@ -635,7 +648,8 @@ def _detail_section(item: ItemView) -> str:
     for c in item.item.commits:
         c_url = github_commit_url(repo_id, c.sha, pushed=c.pushed)
         sha_html = _ext_link(c_url, f"<code>{esc(c.sha[:7])}</code>")
-        author_html = f" {_person_html(sanitize_text(c.author), repo_id)}" if c.author else ""
+        person = commit_author(c)
+        author_html = "" if person is None else f" {_person_html(person, repo_id)}"
         commit_items.append(
             f"<li>{sha_html} {esc(c.date.isoformat())}{author_html} {esc(c.subject)} "
             f'<span class="muted">+{c.additions} -{c.deletions}{"" if c.pushed else " (unpushed)"}</span></li>'
@@ -676,8 +690,7 @@ def _build_search_text(repo: RepoView, item: ItemView) -> str:
     parts.extend(item.item.extract.top_paths)
     parts.extend(item.item.extract.commit_types.keys())
     for person in item.people:
-        parts.append(person)
-        parts.append(_format_person(person))
+        parts.append(person.label)
     for commit in item.item.commits:
         parts.append(commit.sha[:12])
         parts.append(commit.subject)
@@ -711,9 +724,9 @@ def _client_payload(view: ReportView) -> dict[str, Any]:
                     "unpushedCount": item.item.unpushed_count,
                     "ahead": item.item.ahead,
                     "behind": item.item.behind,
-                    "authors": list(item.authors),
-                    "participants": list(item.participants),
-                    "people": list(item.people),
+                    "authors": [p.label for p in item.authors],
+                    "participants": [p.label for p in item.participants],
+                    "people": [p.label for p in item.people],
                     "development": item.development,
                     "discussion": item.discussion,
                     "extractText": item.extract_text,
@@ -727,7 +740,7 @@ def _client_payload(view: ReportView) -> dict[str, Any]:
                             "additions": c.additions,
                             "deletions": c.deletions,
                             "pushed": c.pushed,
-                            "author": None if c.author is None else sanitize_text(c.author),
+                            "author": None if (person := commit_author(c)) is None else person.label,
                         }
                         for c in item.item.commits
                     ],

@@ -61,6 +61,14 @@ class MergeItemsTest(unittest.TestCase):
         self.assertEqual(merged.extract.commit_types, {"feat": 3, "fix": 2, "test": 1})
         self.assertEqual(merged.extract.top_paths, self.github.extract.top_paths)
 
+    def test_local_author_name_fills_missing_author_as_name(self) -> None:
+        # GitHub 側で作成者が取れないコミットはローカルの author 名で補う。名前は login ではない。
+        github = replace(self.github, commits=tuple(replace(c, author=None, author_is_login=False) for c in self.github.commits))
+        named = [replace(c, author="taro", author_is_login=False) for c in github.commits]
+        local = replace(local_item(github, [], github.head_sha, 5, 2), commits=tuple(named))
+        merged = merge_items(github, local, "ja")
+        self.assertEqual({(c.author, c.author_is_login) for c in merged.commits}, {("taro", False)})
+
 
 class IdentityTest(unittest.TestCase):
     def setUp(self) -> None:
